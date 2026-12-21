@@ -26,6 +26,7 @@ packages/*/dist/
 .DS_Store
 *.pem
 *.dump
+package-lock.json
 
 # Debug logs
 npm-debug.log*
