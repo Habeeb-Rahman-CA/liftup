@@ -22,40 +22,73 @@ export class ProgressionService {
     userId: string,
     exerciseId: string,
   ): Promise<ExerciseProgressionDto> {
-    const exercise = await this.prisma.exercise.findUnique({
-      where: { id: exerciseId },
-    });
+    // Fetch exercise metadata and completed sessions in parallel (1 round-trip)
+    const [exercise, sessions] = await Promise.all([
+      this.prisma.exercise.findUnique({
+        where: { id: exerciseId },
+      }),
+      this.prisma.workoutSession.findMany({
+        where: {
+          userId,
+          status: WorkoutSessionStatus.COMPLETED,
+          exerciseLogs: {
+            some: { exerciseId },
+          },
+        },
+        orderBy: { startedAt: 'desc' },
+        take: 20,
+        include: {
+          exerciseLogs: {
+            where: { exerciseId },
+            include: {
+              setLogs: {
+                orderBy: { setNumber: 'asc' },
+              },
+            },
+          },
+        },
+      }),
+    ]);
 
     if (!exercise) {
       throw new NotFoundException('Exercise not found');
     }
 
+    return this.computeExerciseProgression(exercise, sessions);
+  }
+
+  /**
+   * Pure helper to compute ExerciseProgressionDto from pre-fetched exercise & sessions
+   */
+  private computeExerciseProgression(
+    exercise: {
+      id: string;
+      name: string;
+      category: string;
+      defaultSets: number | null;
+      defaultRepsMin: number | null;
+      defaultRepsMax: number | null;
+    },
+    sessions: Array<{
+      startedAt: Date | null;
+      createdAt: Date;
+      name: string | null;
+      exerciseLogs: Array<{
+        note: string | null;
+        setLogs: Array<{
+          type: SetType;
+          setNumber: number;
+          weight: number | null;
+          reps: number | null;
+          completed: boolean;
+        }>;
+      }>;
+    }>,
+  ): ExerciseProgressionDto {
+    const exerciseId = exercise.id;
     const defaultSets = exercise.defaultSets || 3;
     const defaultRepsMin = exercise.defaultRepsMin || 8;
     const defaultRepsMax = exercise.defaultRepsMax || 12;
-
-    // Fetch all completed sessions containing this exercise
-    const sessions = await this.prisma.workoutSession.findMany({
-      where: {
-        userId,
-        status: WorkoutSessionStatus.COMPLETED,
-        exerciseLogs: {
-          some: { exerciseId },
-        },
-      },
-      orderBy: { startedAt: 'desc' },
-      take: 20,
-      include: {
-        exerciseLogs: {
-          where: { exerciseId },
-          include: {
-            setLogs: {
-              orderBy: { setNumber: 'asc' },
-            },
-          },
-        },
-      },
-    });
 
     if (!sessions.length) {
       return {
@@ -278,7 +311,9 @@ export class ProgressionService {
           exerciseLogs: {
             include: {
               exercise: true,
-              setLogs: true,
+              setLogs: {
+                orderBy: { setNumber: 'asc' },
+              },
             },
           },
         },
@@ -344,16 +379,49 @@ export class ProgressionService {
       });
     }
 
-    // Calculate top progressed exercises
+    // Calculate top progressed exercises directly from already-fetched recentSessions (0 extra DB queries)
+    const exerciseMap = new Map<
+      string,
+      {
+        exercise: (typeof recentSessions)[number]['exerciseLogs'][number]['exercise'];
+        sessions: Array<{
+          startedAt: Date | null;
+          createdAt: Date;
+          name: string | null;
+          exerciseLogs: (typeof recentSessions)[number]['exerciseLogs'];
+        }>;
+      }
+    >();
+
+    for (const sess of recentSessions) {
+      for (const el of sess.exerciseLogs) {
+        if (!el.exercise) continue;
+        let entry = exerciseMap.get(el.exerciseId);
+        if (!entry) {
+          entry = { exercise: el.exercise, sessions: [] };
+          exerciseMap.set(el.exerciseId, entry);
+        }
+        entry.sessions.push({
+          startedAt: sess.startedAt,
+          createdAt: sess.createdAt,
+          name: sess.name,
+          exerciseLogs: [el],
+        });
+      }
+    }
+
     const recentExerciseIdsList = Array.from(uniqueExerciseIds).slice(0, 6);
     const recentlyTrainedExercises: ExerciseProgressionDto[] = [];
 
     for (const exId of recentExerciseIdsList) {
-      try {
-        const prog = await this.getExerciseProgression(userId, exId);
-        recentlyTrainedExercises.push(prog);
-      } catch {
-        // Skip if error
+      const entry = exerciseMap.get(exId);
+      if (entry) {
+        recentlyTrainedExercises.push(
+          this.computeExerciseProgression(
+            entry.exercise,
+            entry.sessions.slice(0, 20),
+          ),
+        );
       }
     }
 

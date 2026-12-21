@@ -134,35 +134,44 @@ export class MealsService {
   /**
    * Get or initialize today's meal day log for the user
    */
-  async getTodayMeals(userId: string, targetDate?: string) {
+  async getTodayMeals(
+    userId: string,
+    targetDate?: string,
+    timezone?: string | null,
+  ) {
     let dateStr = targetDate;
     if (!dateStr) {
-      const user = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { timezone: true },
-      });
-      dateStr = getLocalDateString(user?.timezone);
+      if (timezone !== undefined) {
+        dateStr = getLocalDateString(timezone);
+      } else {
+        const user = await this.prisma.user.findUnique({
+          where: { id: userId },
+          select: { timezone: true },
+        });
+        dateStr = getLocalDateString(user?.timezone);
+      }
     }
 
-    // Find existing log for this date
-    let dayLog = await this.prisma.mealDayLog.findUnique({
-      where: {
-        userId_date: {
-          userId,
-          date: dateStr,
-        },
-      },
-      include: {
-        mealLogs: {
-          orderBy: { orderIndex: 'asc' },
-          include: {
-            itemLogs: { orderBy: { orderIndex: 'asc' } },
+    // Fetch existing day log and active meal plan in parallel (1 round-trip)
+    let [dayLog, activePlan] = await Promise.all([
+      this.prisma.mealDayLog.findUnique({
+        where: {
+          userId_date: {
+            userId,
+            date: dateStr,
           },
         },
-      },
-    });
-
-    const activePlan = await this.getOrCreateDefaultPlan(userId);
+        include: {
+          mealLogs: {
+            orderBy: { orderIndex: 'asc' },
+            include: {
+              itemLogs: { orderBy: { orderIndex: 'asc' } },
+            },
+          },
+        },
+      }),
+      this.getOrCreateDefaultPlan(userId),
+    ]);
 
     if (!dayLog) {
       // Initialize day log from active meal plan template
@@ -286,23 +295,23 @@ export class MealsService {
       dto?.completed !== undefined ? dto.completed : !mealLog.completed;
     const completedAt = newCompleted ? new Date() : null;
 
-    // Update the meal log
-    await this.prisma.mealLog.update({
-      where: { id: mealLogId },
-      data: {
-        completed: newCompleted,
-        completedAt,
-        ...(dto?.note !== undefined ? { note: dto.note } : {}),
-      },
-    });
-
-    // Also update all item logs within this meal to match
-    await this.prisma.mealItemLog.updateMany({
-      where: { mealLogId },
-      data: {
-        completed: newCompleted,
-      },
-    });
+    // Update meal log and all its child item logs together in a single transaction
+    await this.prisma.$transaction([
+      this.prisma.mealLog.update({
+        where: { id: mealLogId },
+        data: {
+          completed: newCompleted,
+          completedAt,
+          ...(dto?.note !== undefined ? { note: dto.note } : {}),
+        },
+      }),
+      this.prisma.mealItemLog.updateMany({
+        where: { mealLogId },
+        data: {
+          completed: newCompleted,
+        },
+      }),
+    ]);
 
     // Return the updated today meals payload
     return this.getTodayMeals(userId, mealLog.mealDayLog.date);
@@ -341,12 +350,6 @@ export class MealsService {
     const newCompleted =
       dto?.completed !== undefined ? dto.completed : !itemLog.completed;
 
-    // Update this item log
-    await this.prisma.mealItemLog.update({
-      where: { id: itemLogId },
-      data: { completed: newCompleted },
-    });
-
     // Check sibling item logs to see if entire meal is now complete
     const allSiblingLogs = itemLog.mealLog.itemLogs.map((it) =>
       it.id === itemLogId ? { ...it, completed: newCompleted } : it,
@@ -356,12 +359,23 @@ export class MealsService {
       allSiblingLogs.length > 0 && allSiblingLogs.every((it) => it.completed);
 
     if (itemLog.mealLog.completed !== allCompleted) {
-      await this.prisma.mealLog.update({
-        where: { id: itemLog.mealLogId },
-        data: {
-          completed: allCompleted,
-          completedAt: allCompleted ? new Date() : null,
-        },
+      await this.prisma.$transaction([
+        this.prisma.mealItemLog.update({
+          where: { id: itemLogId },
+          data: { completed: newCompleted },
+        }),
+        this.prisma.mealLog.update({
+          where: { id: itemLog.mealLogId },
+          data: {
+            completed: allCompleted,
+            completedAt: allCompleted ? new Date() : null,
+          },
+        }),
+      ]);
+    } else {
+      await this.prisma.mealItemLog.update({
+        where: { id: itemLogId },
+        data: { completed: newCompleted },
       });
     }
 
@@ -375,14 +389,19 @@ export class MealsService {
     userId: string,
     dateStr: string | undefined,
     dto: UpdateMealDayNoteDto,
+    timezone?: string | null,
   ) {
     let targetDate = dateStr;
     if (!targetDate) {
-      const user = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { timezone: true },
-      });
-      targetDate = getLocalDateString(user?.timezone);
+      if (timezone !== undefined) {
+        targetDate = getLocalDateString(timezone);
+      } else {
+        const user = await this.prisma.user.findUnique({
+          where: { id: userId },
+          select: { timezone: true },
+        });
+        targetDate = getLocalDateString(user?.timezone);
+      }
     }
 
     const dayLog = await this.prisma.mealDayLog.findUnique({
@@ -403,7 +422,7 @@ export class MealsService {
       data: { note: dto.note },
     });
 
-    return this.getTodayMeals(userId, dateStr);
+    return this.getTodayMeals(userId, targetDate, timezone);
   }
 
   /**

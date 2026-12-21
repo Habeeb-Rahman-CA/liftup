@@ -142,42 +142,27 @@ export class SchedulesService {
       `Initializing clean weekly workout schedule for new user: ${userId}`,
     );
 
-    // Create schedule
-    const schedule = await this.prisma.workoutSchedule.create({
+    const INITIAL_DAYS = [
+      { dayOfWeek: 1, name: 'Monday', isRestDay: false, description: null },
+      { dayOfWeek: 2, name: 'Tuesday', isRestDay: false, description: null },
+      { dayOfWeek: 3, name: 'Wednesday', isRestDay: false, description: null },
+      { dayOfWeek: 4, name: 'Thursday', isRestDay: false, description: null },
+      { dayOfWeek: 5, name: 'Friday', isRestDay: false, description: null },
+      { dayOfWeek: 6, name: 'Saturday', isRestDay: false, description: null },
+      { dayOfWeek: 0, name: 'Sunday', isRestDay: true, description: null },
+    ];
+
+    // Create schedule and all 7 days in a single query
+    return this.prisma.workoutSchedule.create({
       data: {
         userId,
         name: 'Weekly Schedule',
         description: null,
         isActive: true,
-      },
-    });
-
-    const INITIAL_DAYS = [
-      { dayOfWeek: 1, name: 'Monday', isRestDay: false },
-      { dayOfWeek: 2, name: 'Tuesday', isRestDay: false },
-      { dayOfWeek: 3, name: 'Wednesday', isRestDay: false },
-      { dayOfWeek: 4, name: 'Thursday', isRestDay: false },
-      { dayOfWeek: 5, name: 'Friday', isRestDay: false },
-      { dayOfWeek: 6, name: 'Saturday', isRestDay: false },
-      { dayOfWeek: 0, name: 'Sunday', isRestDay: true },
-    ];
-
-    // Create 7 empty days
-    for (const day of INITIAL_DAYS) {
-      await this.prisma.workoutDay.create({
-        data: {
-          scheduleId: schedule.id,
-          dayOfWeek: day.dayOfWeek,
-          name: day.name,
-          isRestDay: day.isRestDay,
-          description: null,
+        days: {
+          create: INITIAL_DAYS,
         },
-      });
-    }
-
-    // Refetch complete schedule with relations
-    return this.prisma.workoutSchedule.findUnique({
-      where: { id: schedule.id },
+      },
       include: {
         days: {
           include: {
@@ -195,20 +180,58 @@ export class SchedulesService {
   /**
    * Get Today's Workout & Upcoming Workout details
    */
-  async getTodayWorkout(userId: string): Promise<TodayWorkoutDto> {
-    const scheduleDto = await this.getActiveSchedule(userId);
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { timezone: true },
-    });
-
+  async getTodayWorkout(
+    userId: string,
+    timezone?: string | null,
+  ): Promise<TodayWorkoutDto> {
     const now = new Date();
+    const startOfToday = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+    );
+
+    const [scheduleDto, completedSessionToday, userTimezone] =
+      await Promise.all([
+        this.getActiveSchedule(userId),
+        this.prisma.workoutSession.findFirst({
+          where: {
+            userId,
+            status: { in: ['COMPLETED', 'SKIPPED', 'REST'] },
+            OR: [
+              { endedAt: { gte: startOfToday } },
+              { startedAt: { gte: startOfToday } },
+            ],
+          },
+          orderBy: { endedAt: 'desc' },
+          include: {
+            exerciseLogs: {
+              orderBy: { order: 'asc' },
+              include: {
+                exercise: true,
+                setLogs: {
+                  orderBy: { setNumber: 'asc' },
+                },
+              },
+            },
+          },
+        }),
+        timezone !== undefined
+          ? Promise.resolve(timezone)
+          : this.prisma.user
+              .findUnique({
+                where: { id: userId },
+                select: { timezone: true },
+              })
+              .then((u) => u?.timezone ?? null),
+      ]);
+
     let todayDayOfWeek = now.getDay(); // 0 = Sunday, 1 = Monday, ...
 
-    if (user?.timezone) {
+    if (userTimezone) {
       try {
         const dayStr = new Intl.DateTimeFormat('en-US', {
-          timeZone: user.timezone,
+          timeZone: userTimezone,
           weekday: 'short',
         }).format(now);
         const dayMap: Record<string, number> = {
@@ -229,9 +252,9 @@ export class SchedulesService {
     }
 
     const todayDayName = DAY_NAMES[todayDayOfWeek];
-    const todayDateFormatted = user?.timezone
+    const todayDateFormatted = userTimezone
       ? new Intl.DateTimeFormat('en-US', {
-          timeZone: user.timezone,
+          timeZone: userTimezone,
           weekday: 'long',
           month: 'short',
           day: 'numeric',
@@ -273,35 +296,6 @@ export class SchedulesService {
         }
       }
     }
-
-    // Check if a completed session was done today
-    const startOfToday = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-    );
-    const completedSessionToday = await this.prisma.workoutSession.findFirst({
-      where: {
-        userId,
-        status: { in: ['COMPLETED', 'SKIPPED', 'REST'] },
-        OR: [
-          { endedAt: { gte: startOfToday } },
-          { startedAt: { gte: startOfToday } },
-        ],
-      },
-      orderBy: { endedAt: 'desc' },
-      include: {
-        exerciseLogs: {
-          orderBy: { order: 'asc' },
-          include: {
-            exercise: true,
-            setLogs: {
-              orderBy: { setNumber: 'asc' },
-            },
-          },
-        },
-      },
-    });
 
     let completedTodayDto: WorkoutSessionDto | null = null;
     if (completedSessionToday) {

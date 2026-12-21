@@ -56,15 +56,17 @@ export class PrismaService
     );
   }
 
-  async onModuleInit() {
-    try {
-      await this.$connect();
-      this.logger.log('Connected to Neon PostgreSQL database.');
-    } catch (error) {
-      this.logger.warn(
-        `Could not connect to database on startup. Please verify your DATABASE_URL in .env: ${(error as Error).message}`,
-      );
-    }
+  onModuleInit() {
+    // Warm the DB connection pool in the background so NestJS binds PORT immediately on cold start
+    void this.$connect()
+      .then(() => {
+        this.logger.log('Connected to Neon PostgreSQL database.');
+      })
+      .catch((error) => {
+        this.logger.warn(
+          `Could not connect to database on startup. Please verify your DATABASE_URL in .env: ${(error as Error).message}`,
+        );
+      });
   }
 
   async onModuleDestroy() {

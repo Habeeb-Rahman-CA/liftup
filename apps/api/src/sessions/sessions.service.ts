@@ -249,80 +249,81 @@ export class SessionsService {
       ];
     }
 
-    const [
-      total,
-      sessions,
-      completedCount,
-      skippedCount,
-      restCount,
-      completedSessionsForStats,
-    ] = await Promise.all([
-      this.prisma.workoutSession.count({ where: whereClause }),
-      this.prisma.workoutSession.findMany({
-        where: whereClause,
-        orderBy: { startedAt: 'desc' },
-        skip,
-        take,
-        include: {
-          exerciseLogs: {
-            orderBy: { order: 'asc' },
-            include: {
-              exercise: true,
-              setLogs: {
-                orderBy: { setNumber: 'asc' },
+    const [total, sessions, statusCounts, durationAgg, setStatsRows] =
+      await Promise.all([
+        this.prisma.workoutSession.count({ where: whereClause }),
+        this.prisma.workoutSession.findMany({
+          where: whereClause,
+          orderBy: { startedAt: 'desc' },
+          skip,
+          take,
+          include: {
+            exerciseLogs: {
+              orderBy: { order: 'asc' },
+              include: {
+                exercise: true,
+                setLogs: {
+                  orderBy: { setNumber: 'asc' },
+                },
               },
             },
           },
-        },
-      }),
-      this.prisma.workoutSession.count({
-        where: { userId, status: WorkoutSessionStatus.COMPLETED },
-      }),
-      this.prisma.workoutSession.count({
-        where: { userId, status: WorkoutSessionStatus.SKIPPED },
-      }),
-      this.prisma.workoutSession.count({
-        where: { userId, status: WorkoutSessionStatus.REST },
-      }),
-      this.prisma.workoutSession.findMany({
-        where: { userId, status: WorkoutSessionStatus.COMPLETED },
-        include: {
-          exerciseLogs: {
-            include: {
-              setLogs: true,
+        }),
+        this.prisma.workoutSession.groupBy({
+          by: ['status'],
+          where: {
+            userId,
+            status: {
+              in: [
+                WorkoutSessionStatus.COMPLETED,
+                WorkoutSessionStatus.SKIPPED,
+                WorkoutSessionStatus.REST,
+              ],
             },
           },
-        },
-      }),
-    ]);
+          _count: { _all: true },
+        }),
+        this.prisma.workoutSession.aggregate({
+          where: {
+            userId,
+            status: WorkoutSessionStatus.COMPLETED,
+            durationMinutes: { gt: 0 },
+          },
+          _avg: { durationMinutes: true },
+        }),
+        this.prisma.$queryRaw<
+          Array<{ total_sets: bigint; total_volume: number | null }>
+        >`
+          SELECT
+            COUNT(sl.id) AS total_sets,
+            COALESCE(SUM(CASE WHEN sl.weight IS NOT NULL AND sl.reps IS NOT NULL THEN sl.weight * sl.reps ELSE 0 END), 0) AS total_volume
+          FROM "SetLog" sl
+          INNER JOIN "ExerciseLog" el ON el.id = sl."exerciseLogId"
+          INNER JOIN "WorkoutSession" ws ON ws.id = el."workoutSessionId"
+          WHERE ws."userId" = ${userId}
+            AND ws.status = 'COMPLETED'
+            AND sl.completed = true
+        `,
+      ]);
 
-    // Aggregate statistics across completed workouts
-    let totalVolume = 0;
-    let totalSets = 0;
-    let totalDuration = 0;
-    let sessionsWithDuration = 0;
-
-    for (const sess of completedSessionsForStats) {
-      if (sess.durationMinutes && sess.durationMinutes > 0) {
-        totalDuration += sess.durationMinutes;
-        sessionsWithDuration++;
-      }
-      for (const el of sess.exerciseLogs) {
-        for (const s of el.setLogs) {
-          if (s.completed) {
-            totalSets++;
-            if (s.weight && s.reps) {
-              totalVolume += Number(s.weight) * s.reps;
-            }
-          }
-        }
+    let completedCount = 0;
+    let skippedCount = 0;
+    let restCount = 0;
+    for (const row of statusCounts) {
+      if (row.status === WorkoutSessionStatus.COMPLETED) {
+        completedCount = row._count._all;
+      } else if (row.status === WorkoutSessionStatus.SKIPPED) {
+        skippedCount = row._count._all;
+      } else if (row.status === WorkoutSessionStatus.REST) {
+        restCount = row._count._all;
       }
     }
 
-    const avgDurationMinutes =
-      sessionsWithDuration > 0
-        ? Math.round(totalDuration / sessionsWithDuration)
-        : 0;
+    const totalSets = Number(setStatsRows[0]?.total_sets ?? 0);
+    const totalVolume = Number(setStatsRows[0]?.total_volume ?? 0);
+    const avgDurationMinutes = durationAgg._avg.durationMinutes
+      ? Math.round(durationAgg._avg.durationMinutes)
+      : 0;
 
     const totalPages = Math.ceil(total / take) || 1;
 
@@ -815,31 +816,32 @@ export class SessionsService {
     userId: string,
     exerciseId: string,
   ): Promise<PreviousExercisePerformanceDto> {
-    const exercise = await this.prisma.exercise.findUnique({
-      where: { id: exerciseId },
-    });
-
-    const recentSessions = await this.prisma.workoutSession.findMany({
-      where: {
-        userId,
-        status: WorkoutSessionStatus.COMPLETED,
-        exerciseLogs: {
-          some: { exerciseId },
+    const [exercise, recentSessions] = await Promise.all([
+      this.prisma.exercise.findUnique({
+        where: { id: exerciseId },
+      }),
+      this.prisma.workoutSession.findMany({
+        where: {
+          userId,
+          status: WorkoutSessionStatus.COMPLETED,
+          exerciseLogs: {
+            some: { exerciseId },
+          },
         },
-      },
-      orderBy: { startedAt: 'desc' },
-      take: 5,
-      include: {
-        exerciseLogs: {
-          where: { exerciseId },
-          include: {
-            setLogs: {
-              orderBy: { setNumber: 'asc' },
+        orderBy: { startedAt: 'desc' },
+        take: 5,
+        include: {
+          exerciseLogs: {
+            where: { exerciseId },
+            include: {
+              setLogs: {
+                orderBy: { setNumber: 'asc' },
+              },
             },
           },
         },
-      },
-    });
+      }),
+    ]);
 
     if (!recentSessions.length) {
       return {

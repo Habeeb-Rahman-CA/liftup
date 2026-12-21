@@ -44,9 +44,10 @@ export class MealsController {
   @ApiOperation({ summary: "Get or initialize today's meals checklist" })
   getTodayMeals(
     @CurrentUser('id') userId: string,
+    @CurrentUser('timezone') timezone: string | null,
     @Query('date') date?: string,
   ) {
-    return this.mealsService.getTodayMeals(userId, date);
+    return this.mealsService.getTodayMeals(userId, date, timezone);
   }
 
   @Patch('today/meal/:mealLogId/toggle')
@@ -73,10 +74,11 @@ export class MealsController {
   @ApiOperation({ summary: "Update today's nutrition note" })
   updateDayNote(
     @CurrentUser('id') userId: string,
+    @CurrentUser('timezone') timezone: string | null,
     @Body() dto: UpdateMealDayNoteDto,
     @Query('date') date?: string,
   ) {
-    return this.mealsService.updateDayNote(userId, date, dto);
+    return this.mealsService.updateDayNote(userId, date, dto, timezone);
   }
 
   // ---------------------------------------------------------------------------

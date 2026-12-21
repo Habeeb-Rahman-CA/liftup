@@ -11,6 +11,23 @@ import { PrismaService } from '../prisma/prisma.service.js';
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
+  @Get('ping')
+  @ApiOperation({
+    summary: 'Lightweight keep-alive ping (does not query database)',
+  })
+  @SwaggerApiResponse({
+    status: 200,
+    description: 'Server is awake',
+  })
+  ping() {
+    return {
+      status: 'ok',
+      service: 'liftup-api',
+      version: 'v1',
+      timestamp: new Date().toISOString(),
+    };
+  }
+
   @Get()
   @ApiOperation({ summary: 'Check server and Neon database health status' })
   @SwaggerApiResponse({

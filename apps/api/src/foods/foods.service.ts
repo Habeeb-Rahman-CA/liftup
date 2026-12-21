@@ -17,8 +17,13 @@ import type { FoodDto, FoodCategoryStatsDto, UserProfile } from '@liftup/types';
 export class FoodsService implements OnModuleInit {
   constructor(private readonly prisma: PrismaService) {}
 
-  async onModuleInit() {
-    await this.seedInitialFoodsIfNeeded();
+  onModuleInit() {
+    // Run seeding check in background so NestJS binds PORT immediately on cold starts
+    void this.seedInitialFoodsIfNeeded().catch((err) => {
+      console.warn(
+        `[FOODS] Background seed check failed: ${(err as Error).message}`,
+      );
+    });
   }
 
   /**
@@ -29,27 +34,26 @@ export class FoodsService implements OnModuleInit {
     if (count > 0) return;
 
     console.log('[FOODS] Seeding master food library into database...');
-    for (const food of INITIAL_FOODS) {
-      await this.prisma.food.create({
-        data: {
-          name: food.name,
-          category: food.category,
-          description: food.description,
-          servingSize: food.servingSize,
-          servingUnit: food.servingUnit,
-          calories: food.calories,
-          protein: food.protein,
-          carbs: food.carbs,
-          fat: food.fat,
-          fiber: food.fiber,
-          benefits: food.benefits,
-          notes: food.notes,
-          orderIndex: food.orderIndex,
-          isActive: true,
-          isCustom: false,
-        },
-      });
-    }
+    await this.prisma.food.createMany({
+      data: INITIAL_FOODS.map((food) => ({
+        name: food.name,
+        category: food.category,
+        description: food.description,
+        servingSize: food.servingSize,
+        servingUnit: food.servingUnit,
+        calories: food.calories,
+        protein: food.protein,
+        carbs: food.carbs,
+        fat: food.fat,
+        fiber: food.fiber,
+        benefits: food.benefits,
+        notes: food.notes,
+        orderIndex: food.orderIndex,
+        isActive: true,
+        isCustom: false,
+      })),
+      skipDuplicates: true,
+    });
     console.log(
       `[FOODS] Successfully seeded ${INITIAL_FOODS.length} master food items.`,
     );

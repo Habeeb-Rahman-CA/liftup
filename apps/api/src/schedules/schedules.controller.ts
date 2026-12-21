@@ -58,8 +58,9 @@ export class SchedulesController {
   })
   async getTodayWorkout(
     @CurrentUser('id') userId: string,
+    @CurrentUser('timezone') timezone: string | null,
   ): Promise<TodayWorkoutDto> {
-    return this.schedulesService.getTodayWorkout(userId);
+    return this.schedulesService.getTodayWorkout(userId, timezone);
   }
 
   @Patch('days/:dayId')

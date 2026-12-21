@@ -25,6 +25,7 @@ packages/*/dist/
 # Misc
 .DS_Store
 *.pem
+*.dump
 
 # Debug logs
 npm-debug.log*
