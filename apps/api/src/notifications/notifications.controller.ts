@@ -6,10 +6,12 @@ import {
   Delete,
   Body,
   Headers,
+  Query,
   UseGuards,
   UnauthorizedException,
   HttpCode,
   HttpStatus,
+  Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
@@ -24,6 +26,8 @@ import type { NotificationPreferenceDto } from '@liftup/types';
 @ApiTags('Notifications')
 @Controller({ path: 'notifications', version: '1' })
 export class NotificationsController {
+  private readonly logger = new Logger(NotificationsController.name);
+
   constructor(
     private readonly notificationsService: NotificationsService,
     private readonly configService: ConfigService,
@@ -101,8 +105,12 @@ export class NotificationsController {
     summary:
       'Trigger due daily workout reminders via GET (secured by X-Cron-Secret)',
   })
-  async dispatchDueRemindersGet(@Headers('x-cron-secret') cronSecret?: string) {
-    return this.dispatchDueReminders(cronSecret);
+  async dispatchDueRemindersGet(
+    @Headers('x-cron-secret') cronSecret?: string,
+    @Headers('authorization') authHeader?: string,
+    @Query('secret') querySecret?: string,
+  ) {
+    return this.dispatchDueReminders(cronSecret, authHeader, querySecret);
   }
 
   @Public()
@@ -111,9 +119,27 @@ export class NotificationsController {
   @ApiOperation({
     summary: 'Trigger due daily workout reminders (secured by X-Cron-Secret)',
   })
-  async dispatchDueReminders(@Headers('x-cron-secret') cronSecret?: string) {
-    const expectedSecret = this.configService.get<string>('CRON_SECRET');
-    if (!expectedSecret || cronSecret !== expectedSecret) {
+  async dispatchDueReminders(
+    @Headers('x-cron-secret') cronSecret?: string,
+    @Headers('authorization') authHeader?: string,
+    @Query('secret') querySecret?: string,
+  ) {
+    const expectedSecret = this.configService
+      .get<string>('CRON_SECRET')
+      ?.trim();
+    const bearerSecret = authHeader?.startsWith('Bearer ')
+      ? authHeader.slice(7).trim()
+      : undefined;
+    const providedSecret = (cronSecret || bearerSecret || querySecret)?.trim();
+
+    if (
+      !expectedSecret ||
+      !providedSecret ||
+      providedSecret !== expectedSecret
+    ) {
+      this.logger.warn(
+        `Cron dispatch rejected: CRON_SECRET set=${Boolean(expectedSecret)}, secret provided=${Boolean(providedSecret)}`,
+      );
       throw new UnauthorizedException('Invalid or missing cron secret');
     }
     return this.notificationsService.dispatchDueWorkoutReminders();
