@@ -206,41 +206,80 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(profile);
   };
 
-  const login = async (payload: LoginPayload) => {
-    const res = await fetch('/api/v1/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+  const postAuthWithRetry = async (
+    url: string,
+    payload: unknown,
+    fallbackError: string,
+  ): Promise<AuthResponse> => {
+    const maxAttempts = 3;
 
-    const data = await res.json();
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
 
-    if (!res.ok) {
-      const errorMsg =
-        data.error?.message || data.message || 'Login failed. Please check your credentials.';
-      throw new Error(errorMsg);
+        const data = await res.json().catch(() => null);
+
+        // Render free-tier cold start or Vercel proxy timeout (502/503/504)
+        if (
+          (res.status === 502 || res.status === 503 || res.status === 504) &&
+          attempt < maxAttempts
+        ) {
+          await new Promise(resolve => setTimeout(resolve, 2500));
+          continue;
+        }
+
+        if (!res.ok) {
+          if (res.status === 502 || res.status === 503 || res.status === 504) {
+            throw new Error('Server is waking up. Please wait a few seconds and try again.');
+          }
+          const errorMsg = data?.error?.message || data?.message || fallbackError;
+          throw new Error(errorMsg);
+        }
+
+        const authResponse: AuthResponse | undefined = data?.data || data;
+        if (!authResponse?.tokens?.accessToken || !authResponse?.user) {
+          if (attempt < maxAttempts) {
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            continue;
+          }
+          throw new Error('Server is starting up. Please try again in a moment.');
+        }
+
+        return authResponse;
+      } catch (err) {
+        if (err instanceof TypeError && attempt < maxAttempts) {
+          await new Promise(resolve => setTimeout(resolve, 2500));
+          continue;
+        }
+        if (err instanceof SyntaxError) {
+          throw new Error('Server is waking up. Please wait a few seconds and try again.');
+        }
+        throw err;
+      }
     }
 
-    const authResponse: AuthResponse = data.data || data;
+    throw new Error('Server is waking up. Please wait a few seconds and try again.');
+  };
+
+  const login = async (payload: LoginPayload) => {
+    const authResponse = await postAuthWithRetry(
+      '/api/v1/auth/login',
+      payload,
+      'Login failed. Please check your credentials.',
+    );
     saveAuthSession(authResponse);
   };
 
   const register = async (payload: RegisterPayload) => {
-    const res = await fetch('/api/v1/auth/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-
-    const data = await res.json();
-
-    if (!res.ok) {
-      const errorMsg =
-        data.error?.message || data.message || 'Registration failed. Please try again.';
-      throw new Error(errorMsg);
-    }
-
-    const authResponse: AuthResponse = data.data || data;
+    const authResponse = await postAuthWithRetry(
+      '/api/v1/auth/register',
+      payload,
+      'Registration failed. Please try again.',
+    );
     saveAuthSession(authResponse);
   };
 

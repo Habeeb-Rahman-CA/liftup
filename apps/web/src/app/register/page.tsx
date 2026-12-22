@@ -32,6 +32,11 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // Proactively wake up backend (Render cold-start) while user enters details
+    fetch('/api/v1/health/ping', { cache: 'no-store' }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
     if (!authLoading && user) {
       router.replace('/dashboard');
     }

@@ -25,6 +25,9 @@ function LoginFormContent() {
   const isSessionExpired = searchParams?.get('reason') === 'session_expired';
 
   useEffect(() => {
+    // Proactively wake up backend (Render cold-start) while user enters credentials
+    fetch('/api/v1/health/ping', { cache: 'no-store' }).catch(() => {});
+
     try {
       const savedEmail = localStorage.getItem('liftup_remembered_email');
       if (savedEmail) {

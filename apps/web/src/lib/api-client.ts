@@ -282,8 +282,12 @@ export async function refreshAuthTokens(): Promise<RefreshResult> {
         return { status: 'transient_error' };
       }
 
-      const data = await res.json();
-      const authData: AuthResponse = data.data || data;
+      const data = await res.json().catch(() => null);
+      const authData: AuthResponse | undefined = data?.data || data;
+
+      if (!authData?.tokens?.accessToken) {
+        return { status: 'transient_error' };
+      }
 
       saveAuthTokens(authData.tokens);
       if (authData.user) {
