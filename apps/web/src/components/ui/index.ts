@@ -18,3 +18,4 @@ export * from './separator';
 export * from './sort-button';
 export * from './tabs';
 export * from './textarea';
+export * from './user-avatar';

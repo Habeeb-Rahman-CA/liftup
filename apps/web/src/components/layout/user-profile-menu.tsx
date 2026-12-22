@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { LogOut, ChevronDown, RefreshCw, Settings } from 'lucide-react';
 import { useAuth } from '@/context/auth-context';
+import { UserAvatar } from '@/components/ui';
 import { APP_VERSION } from '@/lib/version';
 import type { UserProfile } from '@liftup/types';
 
@@ -14,7 +15,6 @@ interface UserProfileMenuProps {
 export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({ user }) => {
   const { logout } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
-  const [avatarError, setAvatarError] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -72,8 +72,6 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({ user }) => {
     };
   }, [isOpen]);
 
-  const initialChar = (user.name?.trim() || user.email || 'U').charAt(0).toUpperCase();
-
   return (
     <div className="relative" ref={menuRef}>
       {/* Top Bar Trigger Button (Rounded Profile Avatar) */}
@@ -85,21 +83,7 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({ user }) => {
         aria-label="User profile menu"
         aria-expanded={isOpen}
       >
-        <div className="relative h-8 w-8 sm:h-8.5 sm:w-8.5 rounded-full overflow-hidden bg-gradient-to-tr from-emerald-950 via-emerald-800 to-teal-700 border border-emerald-600/50 flex items-center justify-center shadow-sm">
-          {user.avatar && !avatarError ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={user.avatar}
-              alt={user.name || user.email}
-              onError={() => setAvatarError(true)}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <span className="font-mono font-bold text-xs sm:text-sm text-emerald-100">
-              {initialChar}
-            </span>
-          )}
-        </div>
+        <UserAvatar name={user.name} email={user.email} color={user.avatar} size="sm" />
         <ChevronDown
           className={`h-3.5 w-3.5 text-zinc-400 group-hover:text-zinc-200 transition-transform duration-200 hidden sm:block ${
             isOpen ? 'rotate-180 text-emerald-400' : ''
@@ -112,21 +96,7 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({ user }) => {
         <div className="absolute right-0 mt-2 w-64 sm:w-72 rounded-2xl bg-zinc-950 border border-zinc-800 shadow-2xl p-4 z-50 animate-in fade-in-50 zoom-in-95 duration-150 space-y-3">
           {/* User Info Header */}
           <div className="flex items-start gap-3 pb-3 border-b border-zinc-850">
-            <div className="relative h-11 w-11 shrink-0 rounded-full overflow-hidden bg-gradient-to-tr from-emerald-950 via-emerald-800 to-teal-700 border border-emerald-600/50 flex items-center justify-center shadow-inner">
-              {user.avatar && !avatarError ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={user.avatar}
-                  alt={user.name || user.email}
-                  onError={() => setAvatarError(true)}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <span className="font-mono font-bold text-base text-emerald-100">
-                  {initialChar}
-                </span>
-              )}
-            </div>
+            <UserAvatar name={user.name} email={user.email} color={user.avatar} size="md" />
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 flex-wrap">

@@ -11,10 +11,21 @@ import {
   unsubscribeBrowserFromPush,
   type PushSupportInfo,
 } from '@/lib/push-notifications';
-import { Button, Input, Badge, SwitchCard, ErrorBanner } from '@/components/ui';
+import {
+  Button,
+  Input,
+  Label,
+  Badge,
+  SwitchCard,
+  ErrorBanner,
+  EditButton,
+  UserAvatar,
+  AVATAR_COLORS,
+  resolveAvatarColor,
+} from '@/components/ui';
 import {
   User,
-  Image as ImageIcon,
+  Palette,
   Bell,
   BellRing,
   Clock,
@@ -30,10 +41,10 @@ export default function SettingsPage() {
   const router = useRouter();
   const { user, loading: authLoading, refreshProfile } = useAuth();
 
-  // Profile state (username & avatar only)
+  // Profile state (username & avatar background color)
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [name, setName] = useState('');
-  const [avatar, setAvatar] = useState('');
-  const [avatarError, setAvatarError] = useState(false);
+  const [avatarColor, setAvatarColor] = useState<string>('emerald');
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileSaved, setProfileSaved] = useState(false);
@@ -64,8 +75,7 @@ export default function SettingsPage() {
   useEffect(() => {
     if (user) {
       setName(user.name || '');
-      setAvatar(user.avatar || '');
-      setAvatarError(false);
+      setAvatarColor(resolveAvatarColor(user.avatar).id);
     }
   }, [user]);
 
@@ -107,9 +117,10 @@ export default function SettingsPage() {
     try {
       await usersApi.updateProfile({
         name: name.trim() || undefined,
-        avatar: avatar.trim() || undefined,
+        avatar: avatarColor,
       });
       await refreshProfile();
+      setIsEditingProfile(false);
       setProfileSaved(true);
       window.setTimeout(() => setProfileSaved(false), 3000);
     } catch (err: any) {
@@ -117,6 +128,15 @@ export default function SettingsPage() {
     } finally {
       setSavingProfile(false);
     }
+  };
+
+  const handleCancelEditProfile = () => {
+    if (user) {
+      setName(user.name || '');
+      setAvatarColor(resolveAvatarColor(user.avatar).id);
+    }
+    setProfileError(null);
+    setIsEditingProfile(false);
   };
 
   // Master Push Toggle Handler
@@ -217,7 +237,6 @@ export default function SettingsPage() {
     );
   }
 
-  const initialChar = (name.trim() || user.email || 'U').charAt(0).toUpperCase();
   const isPushActive = Boolean(notifPrefs?.enabled && isDeviceSubscribed);
   const timeChanged = notifPrefs && reminderTime !== notifPrefs.workoutReminderTime;
 
@@ -232,20 +251,35 @@ export default function SettingsPage() {
       </div>
 
       {/* ------------------------------------------------------------------- */}
-      {/* 1. PROFILE SECTION (Username & Avatar only)                         */}
+      {/* 1. PROFILE SECTION (Username & Avatar Color)                        */}
       {/* ------------------------------------------------------------------- */}
       <section className="rounded-2xl bg-zinc-900 border border-zinc-800/90 overflow-hidden">
-        <div className="p-4 border-b border-zinc-800 bg-zinc-900/80 flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-950 border border-emerald-800 text-emerald-400">
-            <User className="h-4 w-4" />
+        <div className="p-4 border-b border-zinc-800 bg-zinc-900/80 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-950 border border-emerald-800 text-emerald-400">
+              <User className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-100">Profile</h2>
+              <p className="text-[11px] text-zinc-400">Your display name and avatar color</p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-sm font-semibold text-zinc-100">Profile</h2>
-            <p className="text-[11px] text-zinc-400">Update your display name and avatar</p>
-          </div>
+
+          {!isEditingProfile && (
+            <EditButton
+              variant="outline"
+              size="md"
+              onClick={() => {
+                setProfileError(null);
+                setProfileSaved(false);
+                setIsEditingProfile(true);
+              }}
+              title="Edit profile"
+            />
+          )}
         </div>
 
-        <form onSubmit={handleSaveProfile} className="p-4 space-y-4">
+        <div className="p-4 space-y-4">
           <ErrorBanner message={profileError} onDismiss={() => setProfileError(null)} />
 
           {profileSaved && (
@@ -255,79 +289,103 @@ export default function SettingsPage() {
             </div>
           )}
 
-          {/* Avatar Preview + URL */}
-          <div className="flex items-center gap-3.5 p-3 rounded-xl bg-zinc-950/70 border border-zinc-800/80">
-            <div className="relative flex h-13 w-13 shrink-0 items-center justify-center rounded-full overflow-hidden bg-gradient-to-tr from-emerald-950 via-emerald-800 to-teal-700 border border-emerald-600/50">
-              {avatar && !avatarError ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={avatar}
-                  alt={name || 'Avatar'}
-                  onError={() => setAvatarError(true)}
-                  className="h-full w-full object-cover"
+          {!isEditingProfile ? (
+            /* Read-Only View Mode */
+            <div className="flex items-center gap-3.5 p-3 rounded-xl bg-zinc-950/70 border border-zinc-800/80">
+              <UserAvatar name={user.name} email={user.email} color={user.avatar} size="lg" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-zinc-100 truncate">
+                  {user.name || 'Athlete'}
+                </p>
+                <p className="text-xs text-zinc-400 truncate mt-0.5">{user.email}</p>
+              </div>
+            </div>
+          ) : (
+            /* Edit Mode */
+            <form onSubmit={handleSaveProfile} className="space-y-4">
+              {/* Avatar Preview + Color Picker */}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800/80">
+                <UserAvatar name={name} email={user.email} color={avatarColor} size="lg" />
+
+                <div className="flex-1 min-w-0 space-y-2">
+                  <div className="text-[11px] font-medium text-zinc-400 flex items-center gap-1.5">
+                    <Palette className="h-3.5 w-3.5 text-zinc-500" />
+                    <span>Avatar Color</span>
+                  </div>
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    {AVATAR_COLORS.map(color => {
+                      const isSelected = avatarColor === color.id;
+                      return (
+                        <button
+                          key={color.id}
+                          type="button"
+                          onClick={() => setAvatarColor(color.id)}
+                          title={color.label}
+                          aria-label={`Select ${color.label} avatar color`}
+                          aria-pressed={isSelected}
+                          className={`h-8 w-8 rounded-full border flex items-center justify-center transition-transform active:scale-95 touch-manipulation cursor-pointer ${
+                            color.swatch
+                          } ${
+                            isSelected
+                              ? 'ring-2 ring-emerald-400 ring-offset-2 ring-offset-zinc-950 scale-105'
+                              : 'opacity-80 hover:opacity-100'
+                          }`}
+                        >
+                          {isSelected && <Check className="h-3.5 w-3.5 text-white stroke-[3]" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Username / Display Name */}
+              <div className="space-y-1">
+                <Label htmlFor="settings-name" className="text-[11px] font-medium text-zinc-400">
+                  Username
+                </Label>
+                <Input
+                  id="settings-name"
+                  type="text"
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  placeholder="Enter your display name"
+                  autoFocus
+                  className="bg-zinc-950 border-zinc-800 text-zinc-100 placeholder:text-zinc-600 text-xs h-9 rounded-xl focus:border-emerald-600"
                 />
-              ) : (
-                <span className="font-bold font-mono text-lg text-emerald-100">{initialChar}</span>
-              )}
-            </div>
+              </div>
 
-            <div className="flex-1 min-w-0 space-y-1">
-              <label
-                htmlFor="settings-avatar"
-                className="text-[11px] font-medium text-zinc-400 flex items-center gap-1.5"
-              >
-                <ImageIcon className="h-3.5 w-3.5 text-zinc-500" />
-                <span>Avatar Image URL</span>
-              </label>
-              <Input
-                id="settings-avatar"
-                type="url"
-                value={avatar}
-                onChange={e => {
-                  setAvatar(e.target.value);
-                  setAvatarError(false);
-                }}
-                placeholder="https://example.com/avatar.jpg"
-                className="bg-zinc-900 border-zinc-800 text-zinc-100 placeholder:text-zinc-600 text-xs h-9 rounded-xl focus:border-emerald-600"
-              />
-            </div>
-          </div>
-
-          {/* Username / Display Name */}
-          <div className="space-y-1">
-            <label htmlFor="settings-name" className="text-[11px] font-medium text-zinc-400 block">
-              Username
-            </label>
-            <Input
-              id="settings-name"
-              type="text"
-              value={name}
-              onChange={e => setName(e.target.value)}
-              placeholder="Enter your display name"
-              className="bg-zinc-950 border-zinc-800 text-zinc-100 placeholder:text-zinc-600 text-xs h-9 rounded-xl focus:border-emerald-600"
-            />
-          </div>
-
-          <div className="flex justify-end pt-1">
-            <Button
-              type="submit"
-              disabled={savingProfile}
-              className="bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 text-xs h-9 px-4 rounded-xl font-medium gap-1.5"
-            >
-              {savingProfile ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Saving...</span>
-                </>
-              ) : (
-                <>
-                  <Check className="h-3.5 w-3.5" />
-                  <span>Save Profile</span>
-                </>
-              )}
-            </Button>
-          </div>
-        </form>
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={savingProfile}
+                  onClick={handleCancelEditProfile}
+                  className="text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 text-xs h-9 px-3.5 rounded-xl"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={savingProfile}
+                  className="bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 text-xs h-9 px-4 rounded-xl font-medium gap-1.5"
+                >
+                  {savingProfile ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Saving...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      <span>Save Profile</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
+          )}
+        </div>
       </section>
 
       {/* ------------------------------------------------------------------- */}
@@ -419,25 +477,22 @@ export default function SettingsPage() {
                   }`}
                 >
                   <div>
-                    <label
-                      htmlFor="reminder-time"
-                      className="text-xs font-semibold text-zinc-200 block"
-                    >
+                    <Label htmlFor="reminder-time" className="text-xs font-semibold text-zinc-200">
                       Reminder Time
-                    </label>
+                    </Label>
                     <p className="text-[11px] text-zinc-400 mt-0.5">
                       Based on your timezone ({user.timezone || 'UTC'})
                     </p>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <input
+                    <Input
                       id="reminder-time"
                       type="time"
                       value={reminderTime}
                       disabled={!isPushActive || !notifPrefs?.workoutReminderEnabled || savingTime}
                       onChange={e => setReminderTime(e.target.value)}
-                      className="h-9 px-3 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-100 font-mono text-xs focus:outline-none focus:border-emerald-600 [color-scheme:dark]"
+                      className="h-9 w-auto px-3 rounded-xl bg-zinc-900 border-zinc-800 text-zinc-100 font-mono text-xs focus:border-emerald-600 [color-scheme:dark]"
                     />
                     <Button
                       type="button"
