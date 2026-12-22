@@ -3,7 +3,7 @@
  * Robust offline shell caching, intelligent cache invalidation, and zero sensitive API caching.
  */
 
-const CACHE_VERSION = 'liftup-v1.1.1';
+const CACHE_VERSION = 'liftup-v1.2.0';
 const STATIC_CACHE = `liftup-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `liftup-runtime-${CACHE_VERSION}`;
 const OFFLINE_FALLBACK = '/offline';
@@ -98,6 +98,11 @@ function isApiOrSensitiveRequest(url, request) {
 self.addEventListener('fetch', event => {
   const { request } = event;
   const url = new URL(request.url);
+
+  // Never intercept or cache requests on localhost / dev servers
+  if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+    return;
+  }
 
   // A. Bypass sensitive / API / non-GET requests completely (Network-Only)
   if (isApiOrSensitiveRequest(url, request)) {

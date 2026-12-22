@@ -5,9 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Button, Input, Label, Checkbox } from '@/components/ui';
 import { Lock, Mail, Eye, EyeOff, AlertCircle, Loader2, Clock } from 'lucide-react';
 
 function LoginFormContent() {
@@ -182,15 +180,11 @@ function LoginFormContent() {
 
         {/* Remember me & Forgot Password */}
         <div className="flex items-center justify-between text-xs pt-1">
-          <label className="flex items-center gap-2 cursor-pointer select-none text-zinc-400 hover:text-zinc-300">
-            <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={e => setRememberMe(e.target.checked)}
-              className="h-5 w-5 rounded-md border-zinc-700 bg-zinc-900 text-emerald-600 focus:ring-emerald-800 accent-emerald-600 cursor-pointer touch-manipulation"
-            />
-            <span>Remember me</span>
-          </label>
+          <Checkbox
+            checked={rememberMe}
+            onChange={setRememberMe}
+            label={<span className="text-zinc-400 hover:text-zinc-300">Remember me</span>}
+          />
           <button
             type="button"
             onClick={() => alert('Password reset is not configured yet for this demo.')}

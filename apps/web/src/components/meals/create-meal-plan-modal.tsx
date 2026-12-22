@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button, Input, Modal, ErrorBanner } from '@/components/ui';
 import { UtensilsCrossed, X, Plus, Trash2 } from 'lucide-react';
 import type { CreateMealPlanDto } from '@liftup/types';
 
@@ -27,8 +26,6 @@ export const CreateMealPlanModal: React.FC<CreateMealPlanModalProps> = ({
   ]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  if (!isOpen) return null;
 
   const handleAddMeal = () => {
     setMeals(prev => [
@@ -122,33 +119,17 @@ export const CreateMealPlanModal: React.FC<CreateMealPlanModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto">
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl relative my-8">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-950/80 border border-emerald-800/80 text-emerald-400">
-              <UtensilsCrossed className="h-4 w-4" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-zinc-100">Create Meal Plan</h3>
-              <p className="text-xs text-zinc-400">Configure daily meals & food items</p>
-            </div>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onClose}
-            className="h-8 w-8 p-0 text-zinc-400 hover:text-zinc-100 rounded-lg"
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-
-        {error && (
-          <div className="p-2.5 rounded-xl bg-rose-950/50 border border-rose-800 text-rose-300 text-xs">
-            {error}
-          </div>
-        )}
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      disableClose={loading}
+      maxWidth="lg"
+      title="Create Meal Plan"
+      subtitle="Configure daily meals & food items"
+      icon={<UtensilsCrossed className="h-4 w-4" />}
+    >
+      <div className="p-4 sm:p-5 space-y-4 overflow-y-auto">
+        <ErrorBanner message={error} />
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -292,6 +273,6 @@ export const CreateMealPlanModal: React.FC<CreateMealPlanModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 };

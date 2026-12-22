@@ -60,6 +60,23 @@ export function ServiceWorkerRegister() {
 
     const registerSW = async () => {
       if (!hasSW) return;
+
+      // Never run the PWA service worker in local development — it caches Turbopack HMR chunks
+      // and causes "module factory is not available" errors after refactors.
+      if (process.env.NODE_ENV !== 'production') {
+        try {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(registrations.map(reg => reg.unregister()));
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map(key => caches.delete(key)));
+          }
+        } catch {
+          // Ignore cleanup errors in dev
+        }
+        return;
+      }
+
       try {
         const registration = await navigator.serviceWorker.register('/sw.js', {
           scope: '/',

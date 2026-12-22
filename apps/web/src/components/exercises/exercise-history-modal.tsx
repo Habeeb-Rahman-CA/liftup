@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useModalLock } from '@/hooks';
 import {
   History,
   Trophy,
@@ -33,6 +34,7 @@ export function ExerciseHistoryModal({
   exerciseName,
   category,
 }: ExerciseHistoryModalProps) {
+  useModalLock(isOpen, onClose);
   const [loading, setLoading] = useState(false);
   const [historyItems, setHistoryItems] = useState<ExerciseHistoryItemDto[]>([]);
   const [prevPerformance, setPrevPerformance] = useState<PreviousExercisePerformanceDto | null>(

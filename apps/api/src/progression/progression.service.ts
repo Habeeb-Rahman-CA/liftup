@@ -5,8 +5,6 @@ import type {
   ExerciseProgressionDto,
   ExerciseProgressionCheckpointDto,
   ProgressOverviewDto,
-  WorkoutConsistencyDto,
-  StrengthHistoryDto,
   BodyWeightProgressDto,
   ProgressionIndicator,
 } from '@liftup/types';

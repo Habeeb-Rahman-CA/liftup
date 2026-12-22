@@ -16,7 +16,6 @@ import {
   ApiOperation,
   ApiResponse as SwaggerApiResponse,
   ApiBearerAuth,
-  ApiQuery,
 } from '@nestjs/swagger';
 import { SessionsService } from './sessions.service.js';
 import { StartSessionDto } from './dto/start-session.dto.js';

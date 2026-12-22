@@ -1,10 +1,11 @@
 {
-  "version": "1.1.1",
+  "version": "1.2.0",
   "releasedAt": "2026-12-22",
-  "title": "Login Cold-Start & Error Handling Fix",
+  "title": "Unified UI System & PWA Polish",
   "notes": [
-    "Automatic retry on 502/503/504 cold-start responses during login and registration",
-    "Proactive server wake-up ping when opening the login or register screen",
-    "Fixed Safari JSON parse error on temporary gateway responses"
+    "Standardized modals, search bars, filter chips, tabs, checkboxes, and action buttons across the entire app",
+    "Replaced all native browser select and checkbox controls with LiftUp dark-themed components",
+    "Fixed floating buttons and banners overlapping the bottom navigation bar on iOS PWAs",
+    "Added consistent modal scroll-locking, Escape handling, and safe-area layout across all dialogs"
   ]
 }

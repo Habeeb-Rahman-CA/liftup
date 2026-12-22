@@ -2,7 +2,6 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
-  BadRequestException,
   ForbiddenException,
   OnModuleInit,
 } from '@nestjs/common';

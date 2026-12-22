@@ -2,8 +2,8 @@
 
 import React, { useState, useMemo } from 'react';
 import { Trophy, Clock, Dumbbell, Flame, CheckCircle2, Loader2, X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
+import { Button, Textarea } from '@/components/ui';
+import { useModalLock } from '@/hooks';
 import type { WorkoutSessionDto } from '@liftup/types';
 
 interface FinishWorkoutModalProps {
@@ -24,6 +24,7 @@ export function FinishWorkoutModal({
   onFinish,
 }: FinishWorkoutModalProps) {
   const [note, setNote] = useState(session.note || '');
+  useModalLock(isOpen, onClose, isSubmitting);
 
   // Calculate workout statistics
   const stats = useMemo(() => {

@@ -5,9 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Button, Input, Label, Checkbox } from '@/components/ui';
 import { TermsModal } from '@/components/terms/terms-modal';
 import { User, Lock, Mail, Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
 
@@ -184,23 +182,25 @@ export default function RegisterPage() {
 
         {/* Terms Agreement Checkbox */}
         <div className="flex items-center gap-2 pt-1 text-xs">
-          <input
-            id="terms"
-            type="checkbox"
+          <Checkbox
             checked={agreeTerms}
-            onChange={e => setAgreeTerms(e.target.checked)}
-            className="h-5 w-5 rounded-md border-zinc-700 bg-zinc-900 text-emerald-600 focus:ring-emerald-800 accent-emerald-600 cursor-pointer touch-manipulation"
+            onChange={setAgreeTerms}
+            label={
+              <span className="text-zinc-400">
+                I agree to the{' '}
+                <button
+                  type="button"
+                  onClick={e => {
+                    e.stopPropagation();
+                    setShowTermsModal(true);
+                  }}
+                  className="text-emerald-400 hover:text-emerald-300 font-medium underline underline-offset-2 transition-colors cursor-pointer"
+                >
+                  Terms of Services
+                </button>
+              </span>
+            }
           />
-          <label htmlFor="terms" className="text-zinc-400 select-none cursor-pointer">
-            I agree to the{' '}
-            <button
-              type="button"
-              onClick={() => setShowTermsModal(true)}
-              className="text-emerald-400 hover:text-emerald-300 font-medium underline underline-offset-2 transition-colors cursor-pointer"
-            >
-              Terms of Services
-            </button>
-          </label>
         </div>
 
         {/* Submit Button */}

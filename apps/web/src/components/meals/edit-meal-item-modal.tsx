@@ -1,9 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Utensils, X, Plus, Check, Sparkles } from 'lucide-react';
+import { Button, Input, Modal, ErrorBanner } from '@/components/ui';
+import { Utensils, Plus, Check, Sparkles } from 'lucide-react';
 import { foodsApi } from '@/lib/api-client';
 import type { MealItemDto, CreateMealItemDto, UpdateMealItemDto, FoodDto } from '@liftup/types';
 
@@ -115,35 +114,16 @@ export const EditMealItemModal: React.FC<EditMealItemModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-safe bg-black/80 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full modal-safe-bounds p-5 space-y-4 shadow-2xl relative overflow-y-auto">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-950/80 border border-emerald-800/80 text-emerald-400">
-              <Utensils className="h-4 w-4" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-zinc-100">
-                {itemToEdit ? 'Edit Food Item' : 'Add Food Item'}
-              </h3>
-              <p className="text-xs text-zinc-400">{mealName}</p>
-            </div>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onClose}
-            className="h-8 w-8 p-0 text-zinc-400 hover:text-zinc-100 rounded-lg"
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-
-        {error && (
-          <div className="p-2.5 rounded-xl bg-rose-950/50 border border-rose-800 text-rose-300 text-xs">
-            {error}
-          </div>
-        )}
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      disableClose={loading}
+      title={itemToEdit ? 'Edit Food Item' : 'Add Food Item'}
+      subtitle={mealName}
+      icon={<Utensils className="h-4 w-4" />}
+    >
+      <div className="p-4 sm:p-5 space-y-4 overflow-y-auto">
+        <ErrorBanner message={error} />
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
           {/* Food Name with catalog suggestion autocomplete */}
@@ -266,6 +246,6 @@ export const EditMealItemModal: React.FC<EditMealItemModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 };

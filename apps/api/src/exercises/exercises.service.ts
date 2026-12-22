@@ -112,7 +112,7 @@ export class ExercisesService {
 
   async create(
     dto: CreateExerciseDto,
-    user?: UserProfile,
+    _user?: UserProfile,
   ): Promise<ExerciseDto> {
     const categoryUpper = dto.category.trim().toUpperCase();
 

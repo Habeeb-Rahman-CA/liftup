@@ -23,9 +23,7 @@ import {
   Flame,
   Badge as BadgeIcon,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
+import { Button, Badge, SearchInput } from '@/components/ui';
 import { useAuth } from '@/context/auth-context';
 import { sessionsApi, mealsApi } from '@/lib/api-client';
 import { ExerciseHistoryModal } from '@/components/exercises/exercise-history-modal';
@@ -353,20 +351,19 @@ export default function HistoryPage() {
               </button>
             </div>
 
-            <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
-              <Input
-                type="search"
-                inputMode="search"
-                autoCorrect="off"
-                autoCapitalize="none"
-                enterKeyHint="search"
-                placeholder="Search by routine, reason, note, or exercise..."
-                value={searchQuery}
-                onChange={handleSearchChange}
-                className="pl-10 h-10 bg-zinc-900/90 border-zinc-800 text-zinc-100 placeholder:text-zinc-500 rounded-xl focus:border-emerald-600 text-xs sm:text-sm"
-              />
-            </div>
+            <SearchInput
+              value={searchQuery}
+              onChange={val => {
+                setSearchQuery(val);
+                setPage(1);
+              }}
+              placeholder="Search by routine, reason, note, or exercise..."
+              inputMode="search"
+              autoCorrect="off"
+              autoCapitalize="none"
+              enterKeyHint="search"
+              className="h-10 text-xs sm:text-sm"
+            />
           </div>
 
           {/* Session History List */}

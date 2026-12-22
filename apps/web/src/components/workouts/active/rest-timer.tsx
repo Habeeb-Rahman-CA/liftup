@@ -98,7 +98,7 @@ export function RestTimer({ initialSeconds = 90, isOpen, onClose }: RestTimerPro
   };
 
   return (
-    <div className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-50 animate-in slide-in-from-bottom-5 duration-200">
+    <div className="fixed bottom-floating-safe sm:bottom-6 right-4 sm:right-6 z-50 animate-in slide-in-from-bottom-5 duration-200">
       <div className="flex flex-col bg-zinc-950/95 border border-emerald-600/70 rounded-2xl p-3.5 shadow-2xl shadow-black backdrop-blur-md w-64 space-y-2.5">
         {/* Header */}
         <div className="flex items-center justify-between">

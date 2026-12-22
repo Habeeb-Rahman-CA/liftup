@@ -4,13 +4,14 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { UtensilsCrossed, Plus, Edit2, Trash2, Sparkles, Loader2, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FloatingActionButton } from '@/components/ui/floating-action-button';
 import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useAuth } from '@/context/auth-context';
 import { mealsApi } from '@/lib/api-client';
-import { EditMealItemModal } from './components/edit-meal-item-modal';
-import { CreateMealPlanModal } from './components/create-meal-plan-modal';
-import { BuildMealModal } from './components/build-meal-modal';
+import { EditMealItemModal } from '@/components/meals/edit-meal-item-modal';
+import { CreateMealPlanModal } from '@/components/meals/create-meal-plan-modal';
+import { BuildMealModal } from '@/components/meals/build-meal-modal';
 import type {
   MealPlanDto,
   MealDto,
@@ -479,15 +480,7 @@ export default function MealsPage() {
       />
 
       {/* Floating Action Button (FAB) at Bottom Right - Create Plan */}
-      <button
-        type="button"
-        onClick={() => setCreatePlanModalOpen(true)}
-        aria-label="Create new plan"
-        className="fixed bottom-floating-safe md:bottom-8 right-4 sm:right-6 z-40 h-13 w-13 rounded-full bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 flex items-center justify-center transition-transform active:scale-95 touch-manipulation cursor-pointer shadow-lg shadow-black/80"
-        title="Create New Plan"
-      >
-        <Plus className="h-6 w-6" />
-      </button>
+      <FloatingActionButton onClick={() => setCreatePlanModalOpen(true)} label="Create New Plan" />
     </main>
   );
 }

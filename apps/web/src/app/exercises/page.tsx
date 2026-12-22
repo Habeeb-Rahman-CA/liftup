@@ -5,11 +5,21 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
 import { exercisesApi, foodsApi } from '@/lib/api-client';
 import { ExerciseDialog } from '@/components/exercises/exercise-dialog';
-import { CreateFoodModal } from '../foods/components/create-food-modal';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
+import { CreateFoodModal } from '@/components/foods/create-food-modal';
+import {
+  Button,
+  Badge,
+  Input,
+  ConfirmDialog,
+  FloatingActionButton,
+  SegmentedTabs,
+  SearchInput,
+  SortButton,
+  FilterChips,
+  EditButton,
+  DeleteButton,
+  EmptyState,
+} from '@/components/ui';
 import {
   Dumbbell,
   Plus,
@@ -367,33 +377,24 @@ function LibraryPageContent() {
       </div>
 
       {/* 2-Tab Navigation (Exercises vs Foods) */}
-      <div className="grid grid-cols-2 gap-1.5 p-1 bg-zinc-900/90 border border-zinc-800 rounded-xl">
-        <button
-          type="button"
-          onClick={() => setActiveTab('EXERCISES')}
-          className={`py-2 text-xs font-mono font-medium rounded-lg transition-all flex items-center justify-center gap-2 ${
-            activeTab === 'EXERCISES'
-              ? 'bg-emerald-950 text-emerald-300 border border-emerald-700 shadow-sm'
-              : 'text-zinc-400 hover:text-zinc-200'
-          }`}
-        >
-          <Dumbbell className="h-3.5 w-3.5 shrink-0" />
-          <span>Exercises ({totalExCount || exercises.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('FOODS')}
-          className={`py-2 text-xs font-mono font-medium rounded-lg transition-all flex items-center justify-center gap-2 ${
-            activeTab === 'FOODS'
-              ? 'bg-emerald-950 text-emerald-300 border border-emerald-700 shadow-sm'
-              : 'text-zinc-400 hover:text-zinc-200'
-          }`}
-        >
-          <Apple className="h-3.5 w-3.5 shrink-0" />
-          <span>Foods ({totalFoodCount || foods.length})</span>
-        </button>
-      </div>
+      <SegmentedTabs
+        value={activeTab}
+        onChange={setActiveTab}
+        options={[
+          {
+            value: 'EXERCISES',
+            label: 'Exercises',
+            count: totalExCount || exercises.length,
+            icon: <Dumbbell className="h-3.5 w-3.5 shrink-0" />,
+          },
+          {
+            value: 'FOODS',
+            label: 'Foods',
+            count: totalFoodCount || foods.length,
+            icon: <Apple className="h-3.5 w-3.5 shrink-0" />,
+          },
+        ]}
+      />
 
       {/* ===================================================================== */}
       {/* TAB 1: EXERCISE LIBRARY */}
@@ -403,71 +404,38 @@ function LibraryPageContent() {
           {/* Compact Search & Filter Toolbar */}
           <div className="space-y-2.5">
             <div className="flex items-center gap-2">
-              {/* Search Input */}
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-zinc-500 pointer-events-none" />
-                <Input
-                  type="search"
-                  inputMode="search"
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  enterKeyHint="search"
-                  placeholder="Search exercises..."
-                  value={exSearchQuery}
-                  onChange={e => setExSearchQuery(e.target.value)}
-                  className="pl-9 pr-7 h-9 rounded-xl bg-zinc-900 border-zinc-800 text-zinc-100 placeholder:text-zinc-500 text-xs"
-                />
-                {exSearchQuery && (
-                  <button
-                    onClick={() => setExSearchQuery('')}
-                    className="absolute right-2.5 top-2 text-zinc-500 hover:text-zinc-300 text-xs"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
+              <SearchInput
+                value={exSearchQuery}
+                onChange={setExSearchQuery}
+                placeholder="Search exercises..."
+                inputMode="search"
+                autoCorrect="off"
+                autoCapitalize="none"
+                enterKeyHint="search"
+              />
 
-              {/* Minimal Single-Click Sort Toggle */}
-              <button
-                type="button"
+              <SortButton
                 onClick={cycleExSort}
-                className="h-9 px-2.5 rounded-xl bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 text-zinc-300 text-xs font-medium flex items-center gap-1.5 shrink-0 transition-colors select-none"
+                label={
+                  exSortBy === 'orderIndex' ? 'Default' : exSortBy === 'name' ? 'A-Z' : 'Category'
+                }
                 title="Click to cycle sort (Default → Name → Category)"
-              >
-                <ArrowUpDown className="h-3.5 w-3.5 text-zinc-400" />
-                <span className="hidden sm:inline text-zinc-400 text-[11px]">Sort:</span>
-                <span className="text-zinc-200">
-                  {exSortBy === 'orderIndex' ? 'Default' : exSortBy === 'name' ? 'A-Z' : 'Category'}
-                </span>
-              </button>
+              />
             </div>
 
             {/* Horizontal Category Scroll Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-              <button
-                onClick={() => setSelectedExCategory('ALL')}
-                className={`px-3 py-1 rounded-xl text-xs font-medium border shrink-0 transition-colors ${
-                  selectedExCategory === 'ALL'
-                    ? 'bg-emerald-950 border-emerald-700 text-emerald-300'
-                    : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                All ({totalExCount})
-              </button>
-              {exerciseCategories.map(cat => (
-                <button
-                  key={cat.category}
-                  onClick={() => setSelectedExCategory(cat.category)}
-                  className={`px-3 py-1 rounded-xl text-xs font-medium border shrink-0 transition-colors ${
-                    selectedExCategory === cat.category
-                      ? 'bg-emerald-950 border-emerald-700 text-emerald-300'
-                      : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  {cat.category} ({cat.count})
-                </button>
-              ))}
-            </div>
+            <FilterChips
+              value={selectedExCategory}
+              onChange={setSelectedExCategory}
+              options={[
+                { value: 'ALL', label: 'All', count: totalExCount },
+                ...exerciseCategories.map(cat => ({
+                  value: cat.category,
+                  label: cat.category,
+                  count: cat.count,
+                })),
+              ]}
+            />
           </div>
 
           {/* Exercise Master List */}
@@ -478,30 +446,30 @@ function LibraryPageContent() {
                 <p className="text-xs text-zinc-400">Loading exercise library...</p>
               </div>
             ) : exercises.length === 0 ? (
-              <div className="p-10 text-center space-y-3 bg-zinc-900/40 rounded-2xl border border-zinc-800/60">
-                <SlidersHorizontal className="h-7 w-7 mx-auto text-zinc-600" />
-                <div className="space-y-1">
-                  <h3 className="text-sm font-semibold text-zinc-300">No exercises found</h3>
-                  <p className="text-xs text-zinc-500">
-                    {exSearchQuery || selectedExCategory !== 'ALL'
-                      ? 'Try clearing or modifying your filter criteria.'
-                      : 'Get started by creating your first exercise.'}
-                  </p>
-                </div>
-                {(exSearchQuery || selectedExCategory !== 'ALL') && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setExSearchQuery('');
-                      setSelectedExCategory('ALL');
-                    }}
-                    className="border-zinc-800 bg-zinc-900 text-zinc-300 text-xs h-8"
-                  >
-                    Clear Filters
-                  </Button>
-                )}
-              </div>
+              <EmptyState
+                icon={<SlidersHorizontal className="h-7 w-7" />}
+                title="No exercises found"
+                description={
+                  exSearchQuery || selectedExCategory !== 'ALL'
+                    ? 'Try clearing or modifying your filter criteria.'
+                    : 'Get started by creating your first exercise.'
+                }
+                action={
+                  exSearchQuery || selectedExCategory !== 'ALL' ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setExSearchQuery('');
+                        setSelectedExCategory('ALL');
+                      }}
+                      className="border-zinc-800 bg-zinc-900 text-zinc-300 text-xs h-8"
+                    >
+                      Clear Filters
+                    </Button>
+                  ) : undefined
+                }
+              />
             ) : (
               exercises.map(exercise => {
                 const isExpanded = expandedExId === exercise.id;
@@ -553,28 +521,18 @@ function LibraryPageContent() {
                         className="flex items-center gap-1 shrink-0"
                         onClick={e => e.stopPropagation()}
                       >
-                        <Button
-                          variant="ghost"
-                          size="sm"
+                        <EditButton
                           onClick={() => {
                             setEditingExercise(exercise);
                             setExerciseDialogOpen(true);
                           }}
-                          className="h-8 px-2 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded-lg text-xs"
                           title="Edit Exercise"
-                        >
-                          <Edit2 className="h-3.5 w-3.5" />
-                        </Button>
+                        />
 
-                        <Button
-                          variant="ghost"
-                          size="sm"
+                        <DeleteButton
                           onClick={() => setDeleteExerciseTarget(exercise)}
-                          className="h-8 px-2 text-zinc-500 hover:text-red-400 hover:bg-red-950/30 rounded-lg text-xs"
                           title="Delete Exercise"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        />
 
                         <div
                           onClick={() =>
@@ -656,43 +614,25 @@ function LibraryPageContent() {
         <div className="space-y-4">
           {/* Search & Sort Toolbar - Single Row */}
           <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-zinc-500 pointer-events-none" />
-              <Input
-                type="search"
-                inputMode="search"
-                autoCorrect="off"
-                autoCapitalize="none"
-                enterKeyHint="search"
-                placeholder="Search foods, macros, benefits, notes..."
-                value={foodSearchQuery}
-                onChange={e => setFoodSearchQuery(e.target.value)}
-                className="pl-9 pr-7 h-9 rounded-xl bg-zinc-900 border-zinc-800 text-zinc-100 placeholder:text-zinc-500 text-xs"
-              />
-              {foodSearchQuery && (
-                <button
-                  onClick={() => setFoodSearchQuery('')}
-                  className="absolute right-2.5 top-2.5 text-zinc-500 hover:text-zinc-300 text-xs"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
+            <SearchInput
+              value={foodSearchQuery}
+              onChange={setFoodSearchQuery}
+              placeholder="Search foods, macros, benefits, notes..."
+              inputMode="search"
+              autoCorrect="off"
+              autoCapitalize="none"
+              enterKeyHint="search"
+            />
 
-            <button
-              type="button"
+            <SortButton
               onClick={cycleFoodSort}
-              className={`h-9 px-2.5 sm:px-3 rounded-xl border text-xs font-medium flex items-center gap-1.5 shrink-0 transition-colors select-none ${
+              className={
                 foodSortBy !== 'orderIndex'
                   ? 'bg-emerald-950 border-emerald-700 text-emerald-300'
-                  : 'bg-zinc-900 border-zinc-800 hover:bg-zinc-800 text-zinc-300'
-              }`}
-              title="Click to cycle sort"
-            >
-              <ArrowUpDown className="h-3.5 w-3.5 text-emerald-400" />
-              <span className="hidden sm:inline text-zinc-400 text-[11px]">Sort:</span>
-              <span className="font-semibold text-zinc-200">
-                {foodSortBy === 'orderIndex'
+                  : undefined
+              }
+              label={
+                foodSortBy === 'orderIndex'
                   ? 'Default'
                   : foodSortBy === 'name'
                     ? 'A-Z'
@@ -702,9 +642,10 @@ function LibraryPageContent() {
                         ? 'Calories'
                         : foodSortBy === 'carbs'
                           ? 'Carbs'
-                          : 'Fats'}
-              </span>
-            </button>
+                          : 'Fats'
+              }
+              title="Click to cycle sort"
+            />
           </div>
 
           {/* Category Pills Bar */}
@@ -760,17 +701,15 @@ function LibraryPageContent() {
                 <p className="text-xs text-zinc-400">Loading food database...</p>
               </div>
             ) : foods.length === 0 ? (
-              <div className="p-10 text-center space-y-3 bg-zinc-900/40 rounded-2xl border border-zinc-800/60">
-                <Apple className="h-7 w-7 mx-auto text-zinc-600" />
-                <div className="space-y-1">
-                  <h3 className="text-sm font-semibold text-zinc-300">No food items found</h3>
-                  <p className="text-xs text-zinc-500">
-                    {foodSearchQuery || selectedFoodCategory !== 'ALL'
-                      ? 'Try adjusting your search query or category filter.'
-                      : 'Get started by adding custom foods.'}
-                  </p>
-                </div>
-              </div>
+              <EmptyState
+                icon={<Apple className="h-7 w-7" />}
+                title="No food items found"
+                description={
+                  foodSearchQuery || selectedFoodCategory !== 'ALL'
+                    ? 'Try adjusting your search query or category filter.'
+                    : 'Get started by adding custom foods.'
+                }
+              />
             ) : (
               foods.map(food => {
                 const theme = getFoodCategoryTheme(food.category);
@@ -1080,8 +1019,7 @@ function LibraryPageContent() {
       />
 
       {/* Floating Action Button (FAB) at Bottom Right */}
-      <button
-        type="button"
+      <FloatingActionButton
         onClick={() => {
           if (activeTab === 'EXERCISES') {
             setEditingExercise(null);
@@ -1091,12 +1029,8 @@ function LibraryPageContent() {
             setCreateFoodModalOpen(true);
           }
         }}
-        aria-label={activeTab === 'EXERCISES' ? 'Add new exercise' : 'Add new food item'}
-        className="fixed bottom-20 md:bottom-8 right-4 sm:right-6 z-40 h-13 w-13 rounded-full bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 flex items-center justify-center transition-transform active:scale-95 touch-manipulation cursor-pointer shadow-none"
-        title={activeTab === 'EXERCISES' ? 'Add Exercise' : 'Add Food'}
-      >
-        <Plus className="h-6 w-6" />
-      </button>
+        label={activeTab === 'EXERCISES' ? 'Add Exercise' : 'Add Food'}
+      />
     </main>
   );
 }

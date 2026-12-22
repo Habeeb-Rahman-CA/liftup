@@ -8,13 +8,11 @@ import { sessionsApi } from '@/lib/api-client';
 import { offlineDB } from '@/lib/offline-db';
 import { syncEngine } from '@/lib/sync-engine';
 import { notifyNetworkState } from '@/components/pwa/offline-sync-indicator';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { ExerciseSessionCard } from './components/exercise-session-card';
-import { FinishWorkoutModal } from './components/finish-workout-modal';
-import { AddSessionExerciseModal } from './components/add-session-exercise-modal';
-import { RestTimer } from './components/rest-timer';
+import { Button, Input, ConfirmDialog, ErrorBanner } from '@/components/ui';
+import { ExerciseSessionCard } from '@/components/workouts/active/exercise-session-card';
+import { FinishWorkoutModal } from '@/components/workouts/active/finish-workout-modal';
+import { AddSessionExerciseModal } from '@/components/workouts/active/add-session-exercise-modal';
+import { RestTimer } from '@/components/workouts/active/rest-timer';
 import { SkipWorkoutModal } from '@/components/workouts/skip-workout-modal';
 import { PlateCalculatorModal } from '@/components/calculator/plate-calculator-modal';
 import {
@@ -469,11 +467,7 @@ export default function ActiveWorkoutPage() {
       </div>
 
       {/* Error Message */}
-      {error && (
-        <div className="p-3 rounded-xl bg-red-950/60 border border-red-900/80 text-red-300 text-xs">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} onDismiss={() => setError(null)} />
 
       {/* --------------------------------------------------------------------- */}
       {/* EXERCISE LOGS LIST                                                    */}

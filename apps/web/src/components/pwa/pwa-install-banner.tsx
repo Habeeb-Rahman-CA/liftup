@@ -54,7 +54,7 @@ export function PwaInstallBanner() {
   }
 
   return (
-    <div className="fixed bottom-20 left-4 right-4 z-40 sm:left-auto sm:right-6 sm:bottom-6 sm:max-w-sm animate-in slide-in-from-bottom-5 duration-300">
+    <div className="fixed bottom-floating-safe left-4 right-4 z-40 sm:left-auto sm:right-6 sm:bottom-6 sm:max-w-sm animate-in slide-in-from-bottom-5 duration-300">
       <div className="rounded-2xl bg-zinc-900/95 border border-emerald-500/30 p-4 shadow-2xl backdrop-blur-md">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">

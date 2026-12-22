@@ -23,7 +23,7 @@ import { UpdateFoodDto } from './dto/update-food.dto.js';
 import { QueryFoodDto } from './dto/query-food.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
-import type { FoodDto, FoodCategoryStatsDto, UserProfile } from '@liftup/types';
+import type { UserProfile } from '@liftup/types';
 
 @ApiTags('foods')
 @ApiBearerAuth()

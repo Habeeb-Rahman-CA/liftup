@@ -5,13 +5,22 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
 import { useActiveWorkout } from '@/context/active-workout-context';
 import { schedulesApi } from '@/lib/api-client';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { AssignExerciseModal } from './components/assign-exercise-modal';
-import { EditAssignedExerciseModal } from './components/edit-assigned-exercise-modal';
-import { EditDayModal } from './components/edit-day-modal';
-import { ScheduleGroupModal } from './components/schedule-group-modal';
+import {
+  Button,
+  Badge,
+  ConfirmDialog,
+  FloatingActionButton,
+  ErrorBanner,
+  FilterChips,
+  EditButton,
+  DeleteButton,
+  ExpandableCard,
+} from '@/components/ui';
+import { DAY_NAMES } from '@/lib/constants';
+import { AssignExerciseModal } from '@/components/workouts/assign-exercise-modal';
+import { EditAssignedExerciseModal } from '@/components/workouts/edit-assigned-exercise-modal';
+import { EditDayModal } from '@/components/workouts/edit-day-modal';
+import { ScheduleGroupModal } from '@/components/workouts/schedule-group-modal';
 import {
   Dumbbell,
   Plus,
@@ -36,8 +45,6 @@ import type {
   UpdateAssignedExercisePayload,
   UpdateDayPayload,
 } from '@liftup/types';
-
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export default function WorkoutsPage() {
   const router = useRouter();
@@ -312,39 +319,19 @@ export default function WorkoutsPage() {
       {schedules.length > 0 && schedule && (
         <div className="space-y-3">
           {/* Horizontal Group Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-            {schedules.map(group => {
-              const isSelected = group.id === schedule.id;
-              return (
-                <button
-                  key={group.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedScheduleId(group.id);
-                    setExpandedDays({});
-                  }}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium whitespace-nowrap transition-all shrink-0 touch-manipulation active:scale-95 ${
-                    isSelected
-                      ? 'bg-emerald-950/50 border-emerald-800/80 text-emerald-100'
-                      : 'bg-zinc-900/70 border-zinc-800/90 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full shrink-0 ${
-                      group.isActive ? 'bg-emerald-400' : 'bg-zinc-600'
-                    }`}
-                    title={group.isActive ? 'Active group' : 'Inactive group'}
-                  />
-                  <span>{group.name}</span>
-                  {group.isActive && (
-                    <span className="text-[9px] uppercase tracking-wider font-mono text-emerald-400 bg-emerald-950/80 border border-emerald-900/80 px-1.5 py-0.5 rounded-md">
-                      Active
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          <FilterChips
+            value={schedule.id}
+            onChange={id => {
+              setSelectedScheduleId(id);
+              setExpandedDays({});
+            }}
+            options={schedules.map(group => ({
+              value: group.id,
+              label: group.name,
+              activeDot: group.isActive,
+              badgeText: group.isActive ? 'Active' : undefined,
+            }))}
+          />
 
           {/* Selected Group Info & Set Active Bar */}
           <div className="rounded-2xl bg-zinc-900 border border-zinc-800/90 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -400,43 +387,30 @@ export default function WorkoutsPage() {
                 </Button>
               )}
 
-              <Button
-                size="sm"
+              <EditButton
                 variant="outline"
+                size="md"
                 onClick={() => {
                   setEditingGroup(schedule);
                   setGroupModalOpen(true);
                 }}
-                className="border-zinc-800 bg-zinc-950 hover:bg-zinc-900 text-zinc-400 hover:text-zinc-100 h-8.5 w-8.5 p-0 rounded-xl touch-manipulation active:scale-95"
                 title="Edit group name & description"
-              >
-                <Edit2 className="h-3.5 w-3.5" />
-              </Button>
+              />
 
               {schedules.length > 1 && (
-                <Button
-                  size="sm"
+                <DeleteButton
                   variant="outline"
+                  size="md"
                   onClick={() => setDeleteGroupConfirm(schedule)}
-                  className="border-zinc-800 bg-zinc-950 hover:bg-zinc-900 text-zinc-400 hover:text-red-400 h-8.5 w-8.5 p-0 rounded-xl touch-manipulation active:scale-95"
                   title="Delete group"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+                />
               )}
             </div>
           </div>
         </div>
       )}
 
-      {error && (
-        <div className="p-3.5 rounded-xl bg-red-950/60 border border-red-900/80 text-red-300 text-xs flex items-center justify-between">
-          <span>{error}</span>
-          <button onClick={() => setError(null)} className="text-red-400 hover:text-red-200">
-            Dismiss
-          </button>
-        </div>
-      )}
+      <ErrorBanner message={error} onDismiss={() => setError(null)} />
 
       {/* --------------------------------------------------------------------- */}
       {/* 7-DAY SCHEDULE CARDS (Monday to Sunday, All Closed by Default)        */}
@@ -656,23 +630,18 @@ export default function WorkoutsPage() {
                                 </div>
 
                                 {/* Edit item modal */}
-                                <button
-                                  type="button"
+                                <EditButton
                                   onClick={() =>
                                     setEditAssignedModalItem({
                                       item,
                                       dayName: day.name,
                                     })
                                   }
-                                  className="h-8 w-8 flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors touch-manipulation active:scale-95"
                                   title="Edit target sets & reps"
-                                >
-                                  <Edit2 className="h-3.5 w-3.5" />
-                                </button>
+                                />
 
                                 {/* Remove item */}
-                                <button
-                                  type="button"
+                                <DeleteButton
                                   onClick={() => {
                                     setIsDeletingAssigned(false);
                                     setDeleteAssignedConfirm({
@@ -681,11 +650,8 @@ export default function WorkoutsPage() {
                                       dayName: day.name,
                                     });
                                   }}
-                                  className="h-8 w-8 flex items-center justify-center rounded-lg text-zinc-500 hover:text-red-400 hover:bg-zinc-800 transition-colors touch-manipulation active:scale-95"
                                   title="Remove from workout day"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
+                                />
                               </div>
                             </div>
                           ))}
@@ -796,18 +762,13 @@ export default function WorkoutsPage() {
         }
       />
       {/* Floating Action Button (FAB) at Bottom Right - New Schedule Group */}
-      <button
-        type="button"
+      <FloatingActionButton
         onClick={() => {
           setEditingGroup(null);
           setGroupModalOpen(true);
         }}
-        aria-label="Create new workout schedule group"
-        className="fixed bottom-floating-safe md:bottom-8 right-4 sm:right-6 z-40 h-13 w-13 rounded-full bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 flex items-center justify-center transition-transform active:scale-95 touch-manipulation cursor-pointer shadow-lg shadow-black/80"
-        title="New Schedule Group"
-      >
-        <Plus className="h-6 w-6" />
-      </button>
+        label="New Schedule Group"
+      />
     </main>
   );
 }

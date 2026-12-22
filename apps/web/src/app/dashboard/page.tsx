@@ -33,8 +33,7 @@ import {
   Settings,
 } from 'lucide-react';
 import type { TodayWorkoutDto, ProgressOverviewDto, TodayMealsResponseDto } from '@liftup/types';
-
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+import { DAY_NAMES } from '@/lib/constants';
 
 export default function DashboardPage() {
   const router = useRouter();
