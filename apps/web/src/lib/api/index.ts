@@ -7,3 +7,4 @@ export * from './progression';
 export * from './meals';
 export * from './foods';
 export * from './users';
+export * from './notifications';

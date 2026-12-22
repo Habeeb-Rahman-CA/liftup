@@ -3,7 +3,7 @@
  * Robust offline shell caching, intelligent cache invalidation, and zero sensitive API caching.
  */
 
-const CACHE_VERSION = 'liftup-v1.2.0';
+const CACHE_VERSION = 'liftup-v1.3.0';
 const STATIC_CACHE = `liftup-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `liftup-runtime-${CACHE_VERSION}`;
 const OFFLINE_FALLBACK = '/offline';
@@ -184,4 +184,57 @@ self.addEventListener('message', event => {
   if (event.data.type === 'CLEAR_CACHES') {
     event.waitUntil(caches.keys().then(keys => Promise.all(keys.map(key => caches.delete(key)))));
   }
+});
+
+// 5. Web Push Notification Event (VAPID)
+self.addEventListener('push', event => {
+  let payload = {
+    title: 'LiftUp',
+    body: "Time for today's workout!",
+    url: '/dashboard',
+    tag: 'liftup-notification',
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = { ...payload, ...parsed };
+    } catch {
+      const text = event.data.text();
+      if (text) payload.body = text;
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag: payload.tag || 'liftup-notification',
+      renotify: true,
+      data: {
+        url: payload.url || '/dashboard',
+      },
+    }),
+  );
+});
+
+// 6. Notification Click Event: Focus existing PWA window or open target URL
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const targetUrl = event.notification?.data?.url || '/dashboard';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.navigate(targetUrl).catch(() => {});
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    }),
+  );
 });

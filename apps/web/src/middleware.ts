@@ -16,6 +16,7 @@ export function middleware(request: NextRequest) {
     '/history',
     '/exercises',
     '/foods',
+    '/settings',
   ];
   const isProtectedRoute = protectedPrefixes.some(
     prefix => pathname === prefix || pathname.startsWith(`${prefix}/`),
@@ -45,6 +46,7 @@ export const config = {
     '/history/:path*',
     '/exercises/:path*',
     '/foods/:path*',
+    '/settings/:path*',
     '/login',
     '/register',
   ],

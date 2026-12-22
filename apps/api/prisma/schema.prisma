@@ -45,6 +45,8 @@ model User {
 
   // Auth & Session Relations
   refreshTokens    RefreshToken[]
+  pushSubscriptions PushSubscription[]
+  notificationPreference NotificationPreference?
 
   // Workout Relations
   workoutSchedules WorkoutSchedule[]
@@ -391,6 +393,37 @@ model Food {
   @@index([category, isActive, orderIndex])
   @@index([isCustom, userId, isActive])
   @@index([isCustom, userId, deletedAt])
+}
+
+// -----------------------------------------------------------------------------
+// NOTIFICATIONS (WEB PUSH / VAPID)
+// -----------------------------------------------------------------------------
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model NotificationPreference {
+  id                      String   @id @default(cuid())
+  userId                  String   @unique
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enabled                 Boolean  @default(false)
+  workoutReminderEnabled  Boolean  @default(true)
+  workoutReminderTime     String   @default("07:30") // 24h "HH:mm" in user's timezone
+  lastWorkoutNotifiedDate String?  // "YYYY-MM-DD" to prevent duplicate sends per day
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  @@index([enabled, workoutReminderEnabled])
 }
 
 // -----------------------------------------------------------------------------

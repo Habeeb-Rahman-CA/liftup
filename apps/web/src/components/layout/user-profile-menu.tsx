@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { LogOut, ChevronDown, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
+import { LogOut, ChevronDown, RefreshCw, Settings } from 'lucide-react';
 import { useAuth } from '@/context/auth-context';
 import { APP_VERSION } from '@/lib/version';
 import type { UserProfile } from '@liftup/types';
@@ -144,6 +145,15 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({ user }) => {
 
           {/* Menu Action Items */}
           <div className="space-y-1 pt-0.5">
+            <Link
+              href="/settings"
+              onClick={() => setIsOpen(false)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-200 hover:text-emerald-300 hover:bg-zinc-900 border border-transparent hover:border-zinc-800 transition-colors"
+            >
+              <Settings className="h-3.5 w-3.5 text-zinc-400" />
+              <span>Settings</span>
+            </Link>
+
             <button
               type="button"
               onClick={() => {

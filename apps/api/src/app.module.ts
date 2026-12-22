@@ -14,6 +14,7 @@ import { SessionsModule } from './sessions/sessions.module.js';
 import { ProgressionModule } from './progression/progression.module.js';
 import { MealsModule } from './meals/meals.module.js';
 import { FoodsModule } from './foods/foods.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { FoodsModule } from './foods/foods.module.js';
     ProgressionModule,
     MealsModule,
     FoodsModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [

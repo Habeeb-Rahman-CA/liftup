@@ -82,6 +82,32 @@ export interface UpdateProfilePayload {
 }
 
 // -----------------------------------------------------------------------------
+// NOTIFICATIONS DOMAIN (WEB PUSH / VAPID)
+// -----------------------------------------------------------------------------
+export interface PushSubscriptionPayload {
+  endpoint: string;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+  userAgent?: string;
+}
+
+export interface NotificationPreferenceDto {
+  enabled: boolean;
+  workoutReminderEnabled: boolean;
+  workoutReminderTime: string; // "HH:mm"
+  subscribedDevicesCount: number;
+  vapidConfigured: boolean;
+}
+
+export interface UpdateNotificationPreferencePayload {
+  enabled?: boolean;
+  workoutReminderEnabled?: boolean;
+  workoutReminderTime?: string;
+}
+
+// -----------------------------------------------------------------------------
 // WORKOUT DOMAIN ENUMS & TYPES
 // -----------------------------------------------------------------------------
 export type WorkoutSessionStatus = 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'SKIPPED' | 'REST';
