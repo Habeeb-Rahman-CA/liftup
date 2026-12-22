@@ -3,7 +3,7 @@
  * Robust offline shell caching, intelligent cache invalidation, and zero sensitive API caching.
  */
 
-const CACHE_VERSION = 'liftup-v1.0.1';
+const CACHE_VERSION = 'liftup-v1.1.0';
 const STATIC_CACHE = `liftup-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `liftup-runtime-${CACHE_VERSION}`;
 const OFFLINE_FALLBACK = '/offline';
@@ -21,14 +21,13 @@ const PRECACHE_ASSETS = [
 ];
 
 // 1. Install Event: Precache offline shell & assets
+// Note: Do NOT auto-skipWaiting so active users see the update prompt with release notes
+// and control when the app reloads via the SKIP_WAITING message.
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches
-      .open(STATIC_CACHE)
-      .then(cache => {
-        return cache.addAll(PRECACHE_ASSETS);
-      })
-      .then(() => self.skipWaiting()),
+    caches.open(STATIC_CACHE).then(cache => {
+      return cache.addAll(PRECACHE_ASSETS);
+    }),
   );
 });
 
@@ -61,6 +60,11 @@ function isApiOrSensitiveRequest(url, request) {
   }
 
   const pathname = url.pathname;
+
+  // Always bypass version manifest so update checks hit the network
+  if (pathname === '/version.json') {
+    return true;
+  }
 
   // Next.js API routes or backend API paths
   if (
@@ -166,9 +170,13 @@ self.addEventListener('fetch', event => {
   event.respondWith(fetch(request).catch(() => caches.match(request)));
 });
 
-// 4. Message Event: Allow skipWaiting from client update prompt
+// 4. Message Event: Allow skipWaiting & cache clearing from client update prompt
 self.addEventListener('message', event => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
+  if (!event.data) return;
+  if (event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
+  }
+  if (event.data.type === 'CLEAR_CACHES') {
+    event.waitUntil(caches.keys().then(keys => Promise.all(keys.map(key => caches.delete(key)))));
   }
 });

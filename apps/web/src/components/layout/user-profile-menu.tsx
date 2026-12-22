@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { LogOut, ChevronDown } from 'lucide-react';
+import { LogOut, ChevronDown, RefreshCw } from 'lucide-react';
 import { useAuth } from '@/context/auth-context';
+import { APP_VERSION } from '@/lib/version';
 import type { UserProfile } from '@liftup/types';
 
 interface UserProfileMenuProps {
@@ -13,7 +14,30 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({ user }) => {
   const { logout } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  const handleCheckForUpdates = () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    setUpdateStatus(null);
+
+    const onResult = (e: Event) => {
+      const detail = (e as CustomEvent<{ updateAvailable: boolean }>).detail;
+      setCheckingUpdate(false);
+      if (detail?.updateAvailable) {
+        setIsOpen(false);
+      } else {
+        setUpdateStatus('Up to date');
+        window.setTimeout(() => setUpdateStatus(null), 2500);
+      }
+      window.removeEventListener('liftup:check-update-result', onResult);
+    };
+
+    window.addEventListener('liftup:check-update-result', onResult);
+    window.dispatchEvent(new CustomEvent('liftup:check-update'));
+  };
 
   // Close on outside click
   useEffect(() => {
@@ -130,6 +154,20 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({ user }) => {
             >
               <LogOut className="h-3.5 w-3.5" />
               <span>Sign Out</span>
+            </button>
+          </div>
+
+          {/* App Version & Manual Update Check */}
+          <div className="pt-2.5 border-t border-zinc-800/80 flex items-center justify-between gap-2 text-[11px] text-zinc-500">
+            <span className="font-mono">v{APP_VERSION}</span>
+            <button
+              type="button"
+              disabled={checkingUpdate}
+              onClick={handleCheckForUpdates}
+              className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-emerald-400 transition-colors disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3 w-3 ${checkingUpdate ? 'animate-spin' : ''}`} />
+              <span>{checkingUpdate ? 'Checking...' : updateStatus || 'Check updates'}</span>
             </button>
           </div>
         </div>

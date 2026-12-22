@@ -21,6 +21,8 @@ import type {
   ReorderExercisesPayload,
   ExerciseQueryParams,
   WorkoutScheduleDto,
+  CreateSchedulePayload,
+  UpdateSchedulePayload,
   WorkoutDayDto,
   WorkoutDayExerciseDto,
   TodayWorkoutDto,
@@ -73,6 +75,158 @@ import type {
 
 export const TOKEN_COOKIE_KEY = 'liftup_access_token';
 export const REFRESH_COOKIE_KEY = 'liftup_refresh_token';
+const ACCESS_STORAGE_KEY = 'liftup_access_token';
+const REFRESH_STORAGE_KEY = 'liftup_refresh_token';
+const USER_STORAGE_KEY = 'liftup_cached_user';
+const REFRESH_COOKIE_MAX_AGE = 90 * 24 * 60 * 60; // 90 days
+
+export type RefreshResult =
+  | { status: 'ok'; tokens: AuthTokens; user?: UserProfile }
+  | { status: 'invalid' }
+  | { status: 'transient_error' };
+
+export function saveAuthTokens(tokens: AuthTokens) {
+  const isProd = process.env.NODE_ENV === 'production';
+  const accessMaxAge = tokens.expiresIn || 24 * 60 * 60;
+
+  setCookie(TOKEN_COOKIE_KEY, tokens.accessToken, {
+    maxAge: accessMaxAge,
+    path: '/',
+    sameSite: 'lax',
+    secure: isProd,
+  });
+  setCookie(REFRESH_COOKIE_KEY, tokens.refreshToken, {
+    maxAge: REFRESH_COOKIE_MAX_AGE,
+    path: '/',
+    sameSite: 'lax',
+    secure: isProd,
+  });
+
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(ACCESS_STORAGE_KEY, tokens.accessToken);
+      window.localStorage.setItem(REFRESH_STORAGE_KEY, tokens.refreshToken);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+}
+
+export function setCachedUser(profile: UserProfile | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (profile) {
+      window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(profile));
+    } else {
+      window.localStorage.removeItem(USER_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getCachedUser(): UserProfile | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(USER_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as UserProfile) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getStoredAccessToken(): string | undefined {
+  const cookieToken = getCookie(TOKEN_COOKIE_KEY) as string | undefined;
+  if (cookieToken) return cookieToken;
+
+  if (typeof window !== 'undefined') {
+    try {
+      const stored = window.localStorage.getItem(ACCESS_STORAGE_KEY) || undefined;
+      if (stored && !isTokenExpiringSoon(stored, 0)) {
+        const isProd = process.env.NODE_ENV === 'production';
+        setCookie(TOKEN_COOKIE_KEY, stored, {
+          maxAge: 24 * 60 * 60,
+          path: '/',
+          sameSite: 'lax',
+          secure: isProd,
+        });
+        return stored;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  return undefined;
+}
+
+export function getStoredRefreshToken(): string | undefined {
+  const cookieToken = getCookie(REFRESH_COOKIE_KEY) as string | undefined;
+  if (cookieToken) return cookieToken;
+
+  if (typeof window !== 'undefined') {
+    try {
+      const stored = window.localStorage.getItem(REFRESH_STORAGE_KEY) || undefined;
+      if (stored) {
+        // Re-sync cookie if iOS/Safari ITP evicted the JS cookie
+        const isProd = process.env.NODE_ENV === 'production';
+        setCookie(REFRESH_COOKIE_KEY, stored, {
+          maxAge: REFRESH_COOKIE_MAX_AGE,
+          path: '/',
+          sameSite: 'lax',
+          secure: isProd,
+        });
+        return stored;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  return undefined;
+}
+
+export function clearAuthStorage() {
+  try {
+    deleteCookie(TOKEN_COOKIE_KEY, { path: '/' });
+    deleteCookie(REFRESH_COOKIE_KEY, { path: '/' });
+  } catch {
+    // Ignore cookie delete errors
+  }
+
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(ACCESS_STORAGE_KEY);
+      window.localStorage.removeItem(REFRESH_STORAGE_KEY);
+      window.localStorage.removeItem(USER_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+}
+
+/**
+ * Decode JWT exp payload client-side to detect tokens that are expired or expiring soon.
+ */
+export function isTokenExpiringSoon(token: string, bufferSeconds = 300): boolean {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join(''),
+    );
+    const payload = JSON.parse(jsonPayload) as { exp?: number };
+    if (!payload.exp) return false;
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    return payload.exp - nowSeconds <= bufferSeconds;
+  } catch {
+    return true;
+  }
+}
 
 export function extractErrorMessage(errJson: any, fallback: string): string {
   if (!errJson) return fallback;
@@ -88,75 +242,72 @@ export function extractErrorMessage(errJson: any, fallback: string): string {
   return fallback;
 }
 
-let refreshTokenPromise: Promise<string | null> | null = null;
+let refreshTokenPromise: Promise<RefreshResult> | null = null;
 
-export async function refreshAuthTokens(): Promise<AuthTokens | null> {
+export async function refreshAuthTokens(): Promise<RefreshResult> {
   if (refreshTokenPromise) {
-    const token = await refreshTokenPromise;
-    if (!token) return null;
-    const currentRefreshToken = (getCookie(REFRESH_COOKIE_KEY) as string) || '';
-    return { accessToken: token, refreshToken: currentRefreshToken, expiresIn: 3600 };
+    return refreshTokenPromise;
   }
 
-  const existingRefreshToken = getCookie(REFRESH_COOKIE_KEY) as string | undefined;
+  const existingRefreshToken = getStoredRefreshToken();
   if (!existingRefreshToken) {
-    return null;
+    return { status: 'invalid' };
   }
 
-  refreshTokenPromise = (async () => {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return { status: 'transient_error' };
+  }
+
+  refreshTokenPromise = (async (): Promise<RefreshResult> => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+
     try {
       const res = await fetch('/api/v1/auth/refresh', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken: existingRefreshToken }),
+        signal: controller.signal,
       });
 
+      clearTimeout(timeoutId);
+
+      // Only treat explicit 401/403 as an invalid/expired refresh token
+      if (res.status === 401 || res.status === 403) {
+        return { status: 'invalid' };
+      }
+
       if (!res.ok) {
-        return null;
+        // 5xx / 429 / gateway errors during cold start should NOT log the user out
+        return { status: 'transient_error' };
       }
 
       const data = await res.json();
       const authData: AuthResponse = data.data || data;
-      const isProd = process.env.NODE_ENV === 'production';
 
-      setCookie(TOKEN_COOKIE_KEY, authData.tokens.accessToken, {
-        maxAge: authData.tokens.expiresIn,
-        path: '/',
-        sameSite: 'lax',
-        secure: isProd,
-      });
-      setCookie(REFRESH_COOKIE_KEY, authData.tokens.refreshToken, {
-        maxAge: 30 * 24 * 60 * 60,
-        path: '/',
-        sameSite: 'lax',
-        secure: isProd,
-      });
+      saveAuthTokens(authData.tokens);
+      if (authData.user) {
+        setCachedUser(authData.user);
+      }
 
-      return authData.tokens.accessToken;
+      return {
+        status: 'ok',
+        tokens: authData.tokens,
+        user: authData.user,
+      };
     } catch {
-      return null;
+      clearTimeout(timeoutId);
+      return { status: 'transient_error' };
     } finally {
       refreshTokenPromise = null;
     }
   })();
 
-  const newAccessToken = await refreshTokenPromise;
-  if (!newAccessToken) return null;
-
-  return {
-    accessToken: newAccessToken,
-    refreshToken: (getCookie(REFRESH_COOKIE_KEY) as string) || existingRefreshToken,
-    expiresIn: 3600,
-  };
+  return refreshTokenPromise;
 }
 
 export function handleSessionExpired() {
-  try {
-    deleteCookie(TOKEN_COOKIE_KEY, { path: '/' });
-    deleteCookie(REFRESH_COOKIE_KEY, { path: '/' });
-  } catch {
-    // Ignore cookie delete errors
-  }
+  clearAuthStorage();
 
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('liftup:session-expired'));
@@ -167,8 +318,8 @@ export function handleSessionExpired() {
   }
 }
 
-function getAuthHeaders(): HeadersInit {
-  const token = getCookie(TOKEN_COOKIE_KEY) as string | undefined;
+function getAuthHeaders(overrideToken?: string): HeadersInit {
+  const token = overrideToken || getStoredAccessToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
@@ -186,12 +337,30 @@ async function fetchWithAuth(
     throw new OfflineError();
   }
 
+  let activeToken = getStoredAccessToken();
+
+  // Proactively refresh if access token is missing or expiring within 2 minutes
+  if (
+    !init?._isRetry &&
+    !url.includes('/auth/refresh') &&
+    (!activeToken || isTokenExpiringSoon(activeToken, 120)) &&
+    getStoredRefreshToken()
+  ) {
+    const refreshResult = await refreshAuthTokens();
+    if (refreshResult.status === 'ok') {
+      activeToken = refreshResult.tokens.accessToken;
+    } else if (refreshResult.status === 'invalid') {
+      handleSessionExpired();
+      throw new UnauthorizedError();
+    }
+  }
+
   const headers = {
-    ...getAuthHeaders(),
+    ...getAuthHeaders(activeToken),
     ...(init?.headers || {}),
   };
 
-  const timeoutMs = init?.timeoutMs || 10000;
+  const timeoutMs = init?.timeoutMs || 25000;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -207,17 +376,23 @@ async function fetchWithAuth(
     if (res.status === 401) {
       // Don't attempt infinite refresh loop if this was already a retry or refresh endpoint
       if (!init?._isRetry && !url.includes('/auth/refresh')) {
-        const refreshed = await refreshAuthTokens();
-        if (refreshed) {
+        const refreshResult = await refreshAuthTokens();
+        if (refreshResult.status === 'ok') {
           const retryHeaders = {
             ...(init?.headers || {}),
-            Authorization: `Bearer ${refreshed.accessToken}`,
+            Authorization: `Bearer ${refreshResult.tokens.accessToken}`,
           };
           return fetchWithAuth(url, {
             ...init,
             headers: retryHeaders,
             _isRetry: true,
           });
+        }
+        if (refreshResult.status === 'transient_error') {
+          throw new ServerError(
+            503,
+            'Connection issue while refreshing session. Please try again.',
+          );
         }
       }
 
@@ -413,6 +588,78 @@ export const exercisesApi = {
 };
 
 export const schedulesApi = {
+  async list(): Promise<WorkoutScheduleDto[]> {
+    const res = await fetchWithAuth('/api/v1/schedules', { cache: 'no-store' });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(extractErrorMessage(err, 'Failed to fetch workout schedule groups'));
+    }
+
+    const data = await res.json();
+    return data.data || data;
+  },
+
+  async create(payload: CreateSchedulePayload): Promise<WorkoutScheduleDto> {
+    const res = await fetchWithAuth('/api/v1/schedules', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(extractErrorMessage(err, 'Failed to create workout schedule group'));
+    }
+
+    const data = await res.json();
+    return data.data || data;
+  },
+
+  async update(scheduleId: string, payload: UpdateSchedulePayload): Promise<WorkoutScheduleDto> {
+    const res = await fetchWithAuth(`/api/v1/schedules/${scheduleId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(extractErrorMessage(err, 'Failed to update workout schedule group'));
+    }
+
+    const data = await res.json();
+    return data.data || data;
+  },
+
+  async activate(scheduleId: string): Promise<WorkoutScheduleDto> {
+    const res = await fetchWithAuth(`/api/v1/schedules/${scheduleId}/activate`, {
+      method: 'PATCH',
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(extractErrorMessage(err, 'Failed to activate workout schedule group'));
+    }
+
+    const data = await res.json();
+    return data.data || data;
+  },
+
+  async delete(
+    scheduleId: string,
+  ): Promise<{ success: boolean; message: string; activeScheduleId: string }> {
+    const res = await fetchWithAuth(`/api/v1/schedules/${scheduleId}`, {
+      method: 'DELETE',
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(extractErrorMessage(err, 'Failed to delete workout schedule group'));
+    }
+
+    const data = await res.json();
+    return data.data || data;
+  },
+
   async getActiveSchedule(): Promise<WorkoutScheduleDto> {
     const res = await fetchWithAuth('/api/v1/schedules/active', { cache: 'no-store' });
 

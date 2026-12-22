@@ -11,8 +11,8 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { AssignExerciseModal } from './components/assign-exercise-modal';
 import { EditAssignedExerciseModal } from './components/edit-assigned-exercise-modal';
 import { EditDayModal } from './components/edit-day-modal';
+import { ScheduleGroupModal } from './components/schedule-group-modal';
 import {
-  CalendarDays,
   Dumbbell,
   Plus,
   Trash2,
@@ -22,9 +22,14 @@ import {
   ChevronUp,
   BedDouble,
   Play,
+  CheckCircle2,
+  Loader2,
+  Layers,
 } from 'lucide-react';
 import type {
   WorkoutScheduleDto,
+  CreateSchedulePayload,
+  UpdateSchedulePayload,
   WorkoutDayDto,
   WorkoutDayExerciseDto,
   AssignExercisePayload,
@@ -40,9 +45,11 @@ export default function WorkoutsPage() {
   const { activeSession, startWorkout } = useActiveWorkout();
 
   // State
-  const [schedule, setSchedule] = useState<WorkoutScheduleDto | null>(null);
+  const [schedules, setSchedules] = useState<WorkoutScheduleDto[]>([]);
+  const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [activatingId, setActivatingId] = useState<string | null>(null);
 
   // All workdays closed by default
   const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({});
@@ -54,6 +61,8 @@ export default function WorkoutsPage() {
     item: WorkoutDayExerciseDto;
     dayName: string;
   } | null>(null);
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
+  const [editingGroup, setEditingGroup] = useState<WorkoutScheduleDto | null>(null);
 
   // Delete Confirmation
   const [deleteAssignedConfirm, setDeleteAssignedConfirm] = useState<{
@@ -63,6 +72,19 @@ export default function WorkoutsPage() {
   } | null>(null);
   const [isDeletingAssigned, setIsDeletingAssigned] = useState(false);
 
+  const [deleteGroupConfirm, setDeleteGroupConfirm] = useState<WorkoutScheduleDto | null>(null);
+  const [isDeletingGroup, setIsDeletingGroup] = useState(false);
+
+  // Derived currently selected schedule
+  const schedule = useMemo(() => {
+    if (schedules.length === 0) return null;
+    if (selectedScheduleId) {
+      const match = schedules.find(s => s.id === selectedScheduleId);
+      if (match) return match;
+    }
+    return schedules.find(s => s.isActive) || schedules[0];
+  }, [schedules, selectedScheduleId]);
+
   // Auth Protection
   useEffect(() => {
     if (!authLoading && !user) {
@@ -70,12 +92,17 @@ export default function WorkoutsPage() {
     }
   }, [user, authLoading, router]);
 
-  // Load Schedule Data
-  const loadData = useCallback(async () => {
+  // Load All Schedule Groups
+  const loadData = useCallback(async (preferredId?: string) => {
     setError(null);
     try {
-      const scheduleRes = await schedulesApi.getActiveSchedule();
-      setSchedule(scheduleRes);
+      const list = await schedulesApi.list();
+      setSchedules(list);
+      setSelectedScheduleId(prev => {
+        if (preferredId && list.some(s => s.id === preferredId)) return preferredId;
+        if (prev && list.some(s => s.id === prev)) return prev;
+        return list.find(s => s.isActive)?.id || list[0]?.id || null;
+      });
     } catch (err: any) {
       setError(err.message || 'Failed to load workout schedules');
     } finally {
@@ -88,6 +115,47 @@ export default function WorkoutsPage() {
       loadData();
     }
   }, [user, loadData]);
+
+  // Group CRUD & Activation Handlers
+  const handleCreateGroup = async (payload: CreateSchedulePayload) => {
+    const created = await schedulesApi.create(payload);
+    setExpandedDays({});
+    await loadData(created.id);
+  };
+
+  const handleUpdateGroup = async (scheduleId: string, payload: UpdateSchedulePayload) => {
+    await schedulesApi.update(scheduleId, payload);
+    await loadData(scheduleId);
+  };
+
+  const handleActivateGroup = async (scheduleId: string) => {
+    try {
+      setActivatingId(scheduleId);
+      setError(null);
+      await schedulesApi.activate(scheduleId);
+      await loadData(scheduleId);
+    } catch (err: any) {
+      setError(err.message || 'Failed to set active schedule group');
+    } finally {
+      setActivatingId(null);
+    }
+  };
+
+  const handleConfirmDeleteGroup = async () => {
+    if (!deleteGroupConfirm) return;
+    try {
+      setIsDeletingGroup(true);
+      setError(null);
+      const res = await schedulesApi.delete(deleteGroupConfirm.id);
+      setDeleteGroupConfirm(null);
+      setExpandedDays({});
+      await loadData(res.activeScheduleId);
+    } catch (err: any) {
+      setError(err.message || 'Failed to delete schedule group');
+    } finally {
+      setIsDeletingGroup(false);
+    }
+  };
 
   // Toggle Day Expansion
   const toggleDayExpansion = (dayId: string) => {
@@ -127,17 +195,20 @@ export default function WorkoutsPage() {
       setIsDeletingAssigned(true);
       await schedulesApi.removeAssignedExercise(target.id);
 
-      // Optimistically update local schedule state immediately
-      setSchedule(prev => {
-        if (!prev || !prev.days) return prev;
-        return {
-          ...prev,
-          days: prev.days.map(day => ({
-            ...day,
-            exercises: (day.exercises || []).filter(ex => ex.id !== target.id),
-          })),
-        };
-      });
+      // Optimistically update local schedules state immediately
+      setSchedules(prev =>
+        prev.map(s =>
+          s.id !== schedule?.id
+            ? s
+            : {
+                ...s,
+                days: (s.days || []).map(day => ({
+                  ...day,
+                  exercises: (day.exercises || []).filter(ex => ex.id !== target.id),
+                })),
+              },
+        ),
+      );
 
       setDeleteAssignedConfirm(null);
       setIsDeletingAssigned(false);
@@ -230,10 +301,133 @@ export default function WorkoutsPage() {
             Workout Schedule
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-            7-day split routines, exercise assignments, rest days, and target sets &amp; reps.
+            Switch between workout groups (e.g. Gym, Home) and customize each 7-day split.
           </p>
         </div>
       </div>
+
+      {/* --------------------------------------------------------------------- */}
+      {/* SCHEDULE GROUP SWITCHER TABS & SELECTED GROUP HEADER                  */}
+      {/* --------------------------------------------------------------------- */}
+      {schedules.length > 0 && schedule && (
+        <div className="space-y-3">
+          {/* Horizontal Group Tabs */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+            {schedules.map(group => {
+              const isSelected = group.id === schedule.id;
+              return (
+                <button
+                  key={group.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedScheduleId(group.id);
+                    setExpandedDays({});
+                  }}
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium whitespace-nowrap transition-all shrink-0 touch-manipulation active:scale-95 ${
+                    isSelected
+                      ? 'bg-emerald-950/50 border-emerald-800/80 text-emerald-100'
+                      : 'bg-zinc-900/70 border-zinc-800/90 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                      group.isActive ? 'bg-emerald-400' : 'bg-zinc-600'
+                    }`}
+                    title={group.isActive ? 'Active group' : 'Inactive group'}
+                  />
+                  <span>{group.name}</span>
+                  {group.isActive && (
+                    <span className="text-[9px] uppercase tracking-wider font-mono text-emerald-400 bg-emerald-950/80 border border-emerald-900/80 px-1.5 py-0.5 rounded-md">
+                      Active
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Selected Group Info & Set Active Bar */}
+          <div className="rounded-2xl bg-zinc-900 border border-zinc-800/90 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-950/70 border border-emerald-900/80 text-emerald-400 shrink-0 mt-0.5">
+                <Layers className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-sm sm:text-base font-semibold text-zinc-100 truncate">
+                    {schedule.name}
+                  </h2>
+                  {schedule.isActive ? (
+                    <Badge
+                      variant="outline"
+                      className="border-emerald-900/80 bg-emerald-950/60 text-emerald-400 text-[10px] font-medium gap-1 px-2 py-0.5"
+                    >
+                      <CheckCircle2 className="h-3 w-3" />
+                      Active
+                    </Badge>
+                  ) : (
+                    <Badge
+                      variant="outline"
+                      className="border-zinc-800 bg-zinc-950 text-zinc-500 text-[10px] font-normal px-2 py-0.5"
+                    >
+                      Inactive
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-[11px] text-zinc-400 mt-0.5 truncate">
+                  {schedule.description ? `${schedule.description} • ` : ''}
+                  {weeklyStats.workoutDays} workout {weeklyStats.workoutDays === 1 ? 'day' : 'days'}{' '}
+                  • {weeklyStats.totalExercises}{' '}
+                  {weeklyStats.totalExercises === 1 ? 'exercise' : 'exercises'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+              {!schedule.isActive && (
+                <Button
+                  size="sm"
+                  disabled={activatingId === schedule.id}
+                  onClick={() => handleActivateGroup(schedule.id)}
+                  className="bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 text-xs h-8.5 px-3 rounded-xl gap-1.5 font-medium shadow-sm touch-manipulation active:scale-95"
+                >
+                  {activatingId === schedule.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  )}
+                  <span>Set Active</span>
+                </Button>
+              )}
+
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setEditingGroup(schedule);
+                  setGroupModalOpen(true);
+                }}
+                className="border-zinc-800 bg-zinc-950 hover:bg-zinc-900 text-zinc-400 hover:text-zinc-100 h-8.5 w-8.5 p-0 rounded-xl touch-manipulation active:scale-95"
+                title="Edit group name & description"
+              >
+                <Edit2 className="h-3.5 w-3.5" />
+              </Button>
+
+              {schedules.length > 1 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setDeleteGroupConfirm(schedule)}
+                  className="border-zinc-800 bg-zinc-950 hover:bg-zinc-900 text-zinc-400 hover:text-red-400 h-8.5 w-8.5 p-0 rounded-xl touch-manipulation active:scale-95"
+                  title="Delete group"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="p-3.5 rounded-xl bg-red-950/60 border border-red-900/80 text-red-300 text-xs flex items-center justify-between">
@@ -542,6 +736,44 @@ export default function WorkoutsPage() {
         />
       )}
 
+      {/* Create / Edit Schedule Group Modal */}
+      <ScheduleGroupModal
+        isOpen={groupModalOpen}
+        editingSchedule={editingGroup}
+        existingSchedules={schedules}
+        onClose={() => {
+          setGroupModalOpen(false);
+          setEditingGroup(null);
+        }}
+        onCreate={handleCreateGroup}
+        onUpdate={handleUpdateGroup}
+      />
+
+      {/* Confirm Delete Schedule Group Dialog */}
+      <ConfirmDialog
+        isOpen={!!deleteGroupConfirm}
+        title="Delete Workout Schedule Group?"
+        variant="danger"
+        confirmLabel="Delete Group"
+        isLoading={isDeletingGroup}
+        onConfirm={handleConfirmDeleteGroup}
+        onClose={() => {
+          setDeleteGroupConfirm(null);
+          setIsDeletingGroup(false);
+        }}
+        description={
+          <div>
+            Are you sure you want to delete{' '}
+            <strong className="text-zinc-100 font-semibold">{deleteGroupConfirm?.name}</strong>?
+            {deleteGroupConfirm?.isActive && (
+              <span className="block mt-1.5 text-zinc-400">
+                Another schedule group will automatically become active on your Dashboard.
+              </span>
+            )}
+          </div>
+        }
+      />
+
       {/* Confirm Delete Assigned Exercise Dialog */}
       <ConfirmDialog
         isOpen={!!deleteAssignedConfirm}
@@ -563,6 +795,19 @@ export default function WorkoutsPage() {
           </div>
         }
       />
+      {/* Floating Action Button (FAB) at Bottom Right - New Schedule Group */}
+      <button
+        type="button"
+        onClick={() => {
+          setEditingGroup(null);
+          setGroupModalOpen(true);
+        }}
+        aria-label="Create new workout schedule group"
+        className="fixed bottom-floating-safe md:bottom-8 right-4 sm:right-6 z-40 h-13 w-13 rounded-full bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 flex items-center justify-center transition-transform active:scale-95 touch-manipulation cursor-pointer shadow-lg shadow-black/80"
+        title="New Schedule Group"
+      >
+        <Plus className="h-6 w-6" />
+      </button>
     </main>
   );
 }

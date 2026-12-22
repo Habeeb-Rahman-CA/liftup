@@ -18,7 +18,7 @@ import { RolesGuard } from './guards/roles.guard.js';
           configService.get<string>('JWT_SECRET') ||
           'liftup-super-secret-jwt-key-change-in-production',
         signOptions: {
-          expiresIn: '1h',
+          expiresIn: '24h',
         },
       }),
       inject: [ConfigService],

@@ -22,6 +22,8 @@ import { BatchAssignExercisesDto } from './dto/batch-assign-exercises.dto.js';
 import { UpdateAssignedExerciseDto } from './dto/update-assigned-exercise.dto.js';
 import { UpdateDayDto } from './dto/update-day.dto.js';
 import { ReorderDayExercisesDto } from './dto/reorder-day-exercises.dto.js';
+import { CreateScheduleDto } from './dto/create-schedule.dto.js';
+import { UpdateScheduleDto } from './dto/update-schedule.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import type {
@@ -37,6 +39,33 @@ import type {
 @Controller({ path: 'schedules', version: '1' })
 export class SchedulesController {
   constructor(private readonly schedulesService: SchedulesService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'List all workout schedule groups for current user',
+  })
+  @SwaggerApiResponse({
+    status: 200,
+    description: 'Schedule groups retrieved',
+  })
+  async getAllSchedules(
+    @CurrentUser('id') userId: string,
+  ): Promise<WorkoutScheduleDto[]> {
+    return this.schedulesService.getAllSchedules(userId);
+  }
+
+  @Post()
+  @ApiOperation({ summary: 'Create a new workout schedule group' })
+  @SwaggerApiResponse({
+    status: 201,
+    description: 'Schedule group created',
+  })
+  async createSchedule(
+    @CurrentUser('id') userId: string,
+    @Body() dto: CreateScheduleDto,
+  ): Promise<WorkoutScheduleDto> {
+    return this.schedulesService.createSchedule(userId, dto);
+  }
 
   @Get('active')
   @ApiOperation({ summary: 'Get current user active weekly workout schedule' })
@@ -155,5 +184,47 @@ export class SchedulesController {
     @CurrentUser('id') userId: string,
   ): Promise<WorkoutScheduleDto> {
     return this.schedulesService.resetToDefault(userId);
+  }
+
+  @Patch(':scheduleId')
+  @ApiOperation({
+    summary: 'Update a workout schedule group name or description',
+  })
+  @SwaggerApiResponse({
+    status: 200,
+    description: 'Schedule group updated',
+  })
+  async updateSchedule(
+    @CurrentUser('id') userId: string,
+    @Param('scheduleId') scheduleId: string,
+    @Body() dto: UpdateScheduleDto,
+  ): Promise<WorkoutScheduleDto> {
+    return this.schedulesService.updateSchedule(userId, scheduleId, dto);
+  }
+
+  @Patch(':scheduleId/activate')
+  @ApiOperation({ summary: 'Set a workout schedule group as active' })
+  @SwaggerApiResponse({
+    status: 200,
+    description: 'Schedule group activated',
+  })
+  async activateSchedule(
+    @CurrentUser('id') userId: string,
+    @Param('scheduleId') scheduleId: string,
+  ): Promise<WorkoutScheduleDto> {
+    return this.schedulesService.activateSchedule(userId, scheduleId);
+  }
+
+  @Delete(':scheduleId')
+  @ApiOperation({ summary: 'Delete a workout schedule group' })
+  @SwaggerApiResponse({
+    status: 200,
+    description: 'Schedule group deleted',
+  })
+  async deleteSchedule(
+    @CurrentUser('id') userId: string,
+    @Param('scheduleId') scheduleId: string,
+  ): Promise<{ success: boolean; message: string; activeScheduleId: string }> {
+    return this.schedulesService.deleteSchedule(userId, scheduleId);
   }
 }

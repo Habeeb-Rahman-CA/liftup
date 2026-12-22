@@ -99,6 +99,18 @@ export interface WorkoutScheduleDto {
   updatedAt: string;
 }
 
+export interface CreateSchedulePayload {
+  name: string;
+  description?: string | null;
+  cloneFromScheduleId?: string;
+  setAsActive?: boolean;
+}
+
+export interface UpdateSchedulePayload {
+  name?: string;
+  description?: string | null;
+}
+
 export interface WorkoutDayDto {
   id: string;
   scheduleId: string;

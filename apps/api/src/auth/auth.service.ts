@@ -19,8 +19,8 @@ import type { AuthResponse, AuthTokens, UserProfile } from '@liftup/types';
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
   private readonly jwtSecret: string;
-  private readonly jwtExpiresInSeconds: number = 60 * 60; // 1 hour
-  private readonly refreshTokenExpiresInDays: number = 30; // 30 days
+  private readonly jwtExpiresInSeconds: number;
+  private readonly refreshTokenExpiresInDays: number;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -30,6 +30,12 @@ export class AuthService {
     this.jwtSecret =
       this.configService.get<string>('JWT_SECRET') ||
       'liftup-super-secret-jwt-key-change-in-production';
+    this.jwtExpiresInSeconds = Number(
+      this.configService.get<string>('JWT_EXPIRES_IN_SECONDS') || 24 * 60 * 60, // 24 hours
+    );
+    this.refreshTokenExpiresInDays = Number(
+      this.configService.get<string>('REFRESH_TOKEN_EXPIRES_IN_DAYS') || 90, // 90 days sliding
+    );
   }
 
   async register(dto: RegisterDto): Promise<AuthResponse> {
@@ -210,6 +216,16 @@ export class AuthService {
         expiresAt,
       },
     });
+
+    // Opportunistically purge expired refresh tokens for this user
+    this.prisma.refreshToken
+      .deleteMany({
+        where: {
+          userId,
+          expiresAt: { lt: new Date() },
+        },
+      })
+      .catch(() => {});
 
     return {
       accessToken,

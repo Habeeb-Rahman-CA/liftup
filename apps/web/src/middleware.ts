@@ -3,7 +3,9 @@ import type { NextRequest } from 'next/server';
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const token = request.cookies.get('liftup_access_token')?.value;
+  const accessToken = request.cookies.get('liftup_access_token')?.value;
+  const refreshToken = request.cookies.get('liftup_refresh_token')?.value;
+  const hasSession = Boolean(accessToken || refreshToken);
 
   const isAuthRoute = pathname === '/login' || pathname === '/register';
   const protectedPrefixes = [
@@ -19,13 +21,13 @@ export function middleware(request: NextRequest) {
     prefix => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 
-  // If user is already authenticated and visits login/register, redirect to dashboard
-  if (isAuthRoute && token) {
+  // If user is already authenticated (or has a valid refresh token) and visits login/register, redirect to dashboard
+  if (isAuthRoute && hasSession) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
-  // If user is unauthenticated and visits protected route, redirect to login
-  if (isProtectedRoute && !token) {
+  // Only redirect to login if neither access token nor refresh token cookie exists
+  if (isProtectedRoute && !hasSession) {
     const loginUrl = new URL('/login', request.url);
     loginUrl.searchParams.set('redirect', pathname);
     return NextResponse.redirect(loginUrl);

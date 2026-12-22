@@ -1,14 +1,17 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { getCookie, setCookie, deleteCookie } from 'cookies-next';
 import type { UserProfile, AuthResponse, LoginPayload, RegisterPayload } from '@liftup/types';
 
 import {
-  handleSessionExpired,
   refreshAuthTokens,
-  TOKEN_COOKIE_KEY,
-  REFRESH_COOKIE_KEY,
+  saveAuthTokens,
+  clearAuthStorage,
+  getStoredAccessToken,
+  getStoredRefreshToken,
+  getCachedUser,
+  setCachedUser,
+  isTokenExpiringSoon,
 } from '@/lib/api-client';
 
 interface AuthContextType {
@@ -23,28 +26,45 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+type FetchMeResult =
+  | { status: 'ok'; profile: UserProfile }
+  | { status: 'unauthorized' }
+  | { status: 'transient_error' };
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
-  const fetchCurrentUser = useCallback(async (authToken: string): Promise<UserProfile | null> => {
+  const fetchCurrentUser = useCallback(async (authToken: string): Promise<FetchMeResult> => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 25000);
+
     try {
       const res = await fetch('/api/v1/auth/me', {
         headers: {
           Authorization: `Bearer ${authToken}`,
         },
+        signal: controller.signal,
       });
 
+      clearTimeout(timeoutId);
+
+      if (res.status === 401 || res.status === 403) {
+        return { status: 'unauthorized' };
+      }
+
       if (!res.ok) {
-        return null;
+        return { status: 'transient_error' };
       }
 
       const data = await res.json();
-      const profile = data.data || data;
-      return profile;
+      const profile = (data.data || data) as UserProfile;
+      setCachedUser(profile);
+      return { status: 'ok', profile };
     } catch {
-      return null;
+      clearTimeout(timeoutId);
+      return { status: 'transient_error' };
     }
   }, []);
 
@@ -61,58 +81,127 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
+  // Initial auth bootstrap (offline-resilient & cold-start tolerant)
   useEffect(() => {
     const initAuth = async () => {
-      const storedToken = getCookie(TOKEN_COOKIE_KEY) as string | undefined;
-      const refreshTokenStr = getCookie(REFRESH_COOKIE_KEY) as string | undefined;
+      const storedToken = getStoredAccessToken();
+      const storedRefresh = getStoredRefreshToken();
+      const cachedUser = getCachedUser();
 
-      if (storedToken) {
+      // Offline boot: keep user signed in using cached profile if tokens exist
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (cachedUser && (storedToken || storedRefresh)) {
+          setToken(storedToken || null);
+          setUser(cachedUser);
+        }
+        setLoading(false);
+        return;
+      }
+
+      // If we have a non-expired access token, verify it
+      if (storedToken && !isTokenExpiringSoon(storedToken, 60)) {
         setToken(storedToken);
-        const profile = await fetchCurrentUser(storedToken);
-        if (profile) {
-          setUser(profile);
+        const meResult = await fetchCurrentUser(storedToken);
+        if (meResult.status === 'ok') {
+          setUser(meResult.profile);
+          setLoading(false);
+          return;
+        }
+        if (meResult.status === 'transient_error' && cachedUser) {
+          // Backend cold-starting or temporary network glitch — keep session alive
+          setUser(cachedUser);
           setLoading(false);
           return;
         }
       }
 
-      // If access token is missing or expired, attempt silent token refresh using the 30-day refresh token
-      if (refreshTokenStr) {
-        try {
-          const refreshed = await refreshAuthTokens();
-          if (refreshed) {
-            setToken(refreshed.accessToken);
-            const profile = await fetchCurrentUser(refreshed.accessToken);
-            if (profile) {
-              setUser(profile);
-            }
+      // Otherwise silently refresh using the 90-day refresh token
+      if (storedRefresh) {
+        const refreshResult = await refreshAuthTokens();
+        if (refreshResult.status === 'ok') {
+          setToken(refreshResult.tokens.accessToken);
+          if (refreshResult.user) {
+            setUser(refreshResult.user);
+            setLoading(false);
+            return;
           }
-        } catch {
-          // Refresh failed
+          const meResult = await fetchCurrentUser(refreshResult.tokens.accessToken);
+          if (meResult.status === 'ok') {
+            setUser(meResult.profile);
+          } else if (meResult.status === 'transient_error' && cachedUser) {
+            setUser(cachedUser);
+          }
+          setLoading(false);
+          return;
+        }
+
+        if (refreshResult.status === 'transient_error' && cachedUser) {
+          // Do not log out on transient error / cold start
+          setToken(storedToken || null);
+          setUser(cachedUser);
+          setLoading(false);
+          return;
+        }
+
+        if (refreshResult.status === 'invalid') {
+          clearAuthStorage();
+          setToken(null);
+          setUser(null);
         }
       }
 
       setLoading(false);
     };
 
-    initAuth();
+    void initAuth();
   }, [fetchCurrentUser]);
+
+  // Proactive silent refresh when PWA returns to foreground, reconnects, or periodically
+  useEffect(() => {
+    const ensureFreshSession = async () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+
+      const currentRefresh = getStoredRefreshToken();
+      if (!currentRefresh) return;
+
+      const currentAccess = getStoredAccessToken();
+      // Refresh proactively if access token is missing or expiring within 15 minutes
+      if (!currentAccess || isTokenExpiringSoon(currentAccess, 15 * 60)) {
+        const result = await refreshAuthTokens();
+        if (result.status === 'ok') {
+          setToken(result.tokens.accessToken);
+          if (result.user) {
+            setUser(result.user);
+          }
+        }
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void ensureFreshSession();
+      }
+    };
+
+    const handleOnline = () => {
+      void ensureFreshSession();
+    };
+
+    const intervalId = window.setInterval(ensureFreshSession, 10 * 60 * 1000);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('online', handleOnline);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, []);
 
   const saveAuthSession = (authData: AuthResponse) => {
     const { user: profile, tokens } = authData;
-    const isProd = process.env.NODE_ENV === 'production';
-    setCookie(TOKEN_COOKIE_KEY, tokens.accessToken, {
-      maxAge: tokens.expiresIn,
-      path: '/',
-      sameSite: 'lax',
-      secure: isProd,
-    });
-    setCookie(REFRESH_COOKIE_KEY, tokens.refreshToken, {
-      maxAge: 30 * 24 * 60 * 60,
-      path: '/',
-      sameSite: 'lax',
-      secure: isProd,
-    });
+    saveAuthTokens(tokens);
+    setCachedUser(profile);
     setToken(tokens.accessToken);
     setUser(profile);
   };
@@ -156,8 +245,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
-    const currentToken = token || (getCookie(TOKEN_COOKIE_KEY) as string | undefined);
-    const refreshToken = getCookie(REFRESH_COOKIE_KEY) as string | undefined;
+    const currentToken = token || getStoredAccessToken();
+    const refreshToken = getStoredRefreshToken();
 
     if (currentToken) {
       try {
@@ -174,18 +263,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
 
-    deleteCookie(TOKEN_COOKIE_KEY, { path: '/' });
-    deleteCookie(REFRESH_COOKIE_KEY, { path: '/' });
+    clearAuthStorage();
     setToken(null);
     setUser(null);
   };
 
   const refreshProfile = async () => {
-    const currentToken = token || (getCookie(TOKEN_COOKIE_KEY) as string | undefined);
+    const currentToken = token || getStoredAccessToken();
     if (currentToken) {
-      const profile = await fetchCurrentUser(currentToken);
-      if (profile) {
-        setUser(profile);
+      const meResult = await fetchCurrentUser(currentToken);
+      if (meResult.status === 'ok') {
+        setUser(meResult.profile);
       }
     }
   };

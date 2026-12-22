@@ -5,8 +5,12 @@
  */
 
 import { offlineDB, SyncQueueItem } from './offline-db';
-import { getCookie } from 'cookies-next';
-import { TOKEN_COOKIE_KEY } from './api-client';
+import {
+  getStoredAccessToken,
+  getStoredRefreshToken,
+  isTokenExpiringSoon,
+  refreshAuthTokens,
+} from './api-client';
 
 export type SyncState = 'idle' | 'syncing' | 'offline' | 'synced' | 'error';
 
@@ -174,8 +178,15 @@ class SyncEngine {
     }
   }
 
-  private async executeSyncItem(item: SyncQueueItem): Promise<any> {
-    const token = getCookie(TOKEN_COOKIE_KEY) as string | undefined;
+  private async executeSyncItem(item: SyncQueueItem, isRetry = false): Promise<any> {
+    let token = getStoredAccessToken();
+    if (!isRetry && (!token || isTokenExpiringSoon(token, 120)) && getStoredRefreshToken()) {
+      const refreshed = await refreshAuthTokens();
+      if (refreshed.status === 'ok') {
+        token = refreshed.tokens.accessToken;
+      }
+    }
+
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       'X-Client-Operation-Id': item.clientOperationId,
@@ -203,6 +214,13 @@ class SyncEngine {
       headers,
       body: item.method !== 'DELETE' && hasBodyContent ? JSON.stringify(cleanPayload) : undefined,
     });
+
+    if (response.status === 401 && !isRetry && getStoredRefreshToken()) {
+      const refreshed = await refreshAuthTokens();
+      if (refreshed.status === 'ok') {
+        return this.executeSyncItem(item, true);
+      }
+    }
 
     if (!response.ok && response.status !== 404) {
       // 404 is ignored (e.g. if deleting something already deleted)

@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   ForbiddenException,
+  BadRequestException,
   Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -10,6 +11,8 @@ import { BatchAssignExercisesDto } from './dto/batch-assign-exercises.dto.js';
 import { UpdateAssignedExerciseDto } from './dto/update-assigned-exercise.dto.js';
 import { UpdateDayDto } from './dto/update-day.dto.js';
 import { ReorderDayExercisesDto } from './dto/reorder-day-exercises.dto.js';
+import { CreateScheduleDto } from './dto/create-schedule.dto.js';
+import { UpdateScheduleDto } from './dto/update-schedule.dto.js';
 import type {
   WorkoutScheduleDto,
   WorkoutDayDto,
@@ -107,30 +110,308 @@ export class SchedulesService {
     };
   }
 
+  private readonly scheduleInclude = {
+    days: {
+      include: {
+        exercises: {
+          include: {
+            exercise: true,
+          },
+        },
+      },
+    },
+  } as const;
+
   /**
-   * Get active schedule for user, seeding default routine if none exists
+   * List all non-deleted workout schedule groups for user, seeding default if none exist
+   */
+  async getAllSchedules(userId: string): Promise<WorkoutScheduleDto[]> {
+    let schedules = await this.prisma.workoutSchedule.findMany({
+      where: { userId, deletedAt: null },
+      include: this.scheduleInclude,
+      orderBy: [{ isActive: 'desc' }, { createdAt: 'asc' }],
+    });
+
+    if (schedules.length === 0) {
+      const seeded = await this.seedDefaultWeeklySchedule(userId);
+      return [this.formatScheduleDto(seeded)];
+    }
+
+    // Ensure at least one schedule is active
+    if (!schedules.some((s) => s.isActive)) {
+      const activated = await this.prisma.workoutSchedule.update({
+        where: { id: schedules[0].id },
+        data: { isActive: true },
+        include: this.scheduleInclude,
+      });
+      schedules = [activated, ...schedules.slice(1)];
+    }
+
+    return schedules.map((s) => this.formatScheduleDto(s));
+  }
+
+  /**
+   * Get active schedule for user, activating an existing one or seeding default if none exists
    */
   async getActiveSchedule(userId: string): Promise<WorkoutScheduleDto> {
     let schedule = await this.prisma.workoutSchedule.findFirst({
-      where: { userId, isActive: true },
-      include: {
-        days: {
-          include: {
-            exercises: {
-              include: {
-                exercise: true,
+      where: { userId, isActive: true, deletedAt: null },
+      include: this.scheduleInclude,
+    });
+
+    if (!schedule) {
+      const fallback = await this.prisma.workoutSchedule.findFirst({
+        where: { userId, deletedAt: null },
+        orderBy: { createdAt: 'asc' },
+      });
+
+      if (fallback) {
+        schedule = await this.prisma.workoutSchedule.update({
+          where: { id: fallback.id },
+          data: { isActive: true },
+          include: this.scheduleInclude,
+        });
+      } else {
+        schedule = await this.seedDefaultWeeklySchedule(userId);
+      }
+    }
+
+    return this.formatScheduleDto(schedule);
+  }
+
+  /**
+   * Create a new workout schedule group (blank 7-day template or cloned from an existing group)
+   */
+  async createSchedule(
+    userId: string,
+    dto: CreateScheduleDto,
+  ): Promise<WorkoutScheduleDto> {
+    const trimmedName = dto.name?.trim();
+    if (!trimmedName) {
+      throw new BadRequestException('Schedule group name cannot be empty');
+    }
+
+    let sourceSchedule: any = null;
+    if (dto.cloneFromScheduleId) {
+      sourceSchedule = await this.prisma.workoutSchedule.findFirst({
+        where: {
+          id: dto.cloneFromScheduleId,
+          userId,
+          deletedAt: null,
+        },
+        include: {
+          days: {
+            include: {
+              exercises: {
+                orderBy: { orderIndex: 'asc' },
               },
             },
           },
         },
-      },
+      });
+
+      if (!sourceSchedule) {
+        throw new NotFoundException(
+          `Source schedule group #${dto.cloneFromScheduleId} not found`,
+        );
+      }
+    }
+
+    const existingCount = await this.prisma.workoutSchedule.count({
+      where: { userId, deletedAt: null },
+    });
+    const shouldBeActive = Boolean(dto.setAsActive) || existingCount === 0;
+
+    const INITIAL_DAYS = [
+      { dayOfWeek: 1, name: 'Monday', isRestDay: false, description: null },
+      { dayOfWeek: 2, name: 'Tuesday', isRestDay: false, description: null },
+      { dayOfWeek: 3, name: 'Wednesday', isRestDay: false, description: null },
+      { dayOfWeek: 4, name: 'Thursday', isRestDay: false, description: null },
+      { dayOfWeek: 5, name: 'Friday', isRestDay: false, description: null },
+      { dayOfWeek: 6, name: 'Saturday', isRestDay: false, description: null },
+      { dayOfWeek: 0, name: 'Sunday', isRestDay: true, description: null },
+    ];
+
+    const daysCreateInput = sourceSchedule
+      ? sourceSchedule.days.map((day: any) => ({
+          dayOfWeek: day.dayOfWeek,
+          name: day.name,
+          isRestDay: day.isRestDay,
+          description: day.description,
+          exercises: {
+            create: (day.exercises || []).map((ex: any) => ({
+              exerciseId: ex.exerciseId,
+              targetSets: ex.targetSets,
+              targetRepsMin: ex.targetRepsMin,
+              targetRepsMax: ex.targetRepsMax,
+              orderIndex: ex.orderIndex,
+              note: ex.note,
+            })),
+          },
+        }))
+      : INITIAL_DAYS;
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      if (shouldBeActive) {
+        await tx.workoutSchedule.updateMany({
+          where: { userId, isActive: true, deletedAt: null },
+          data: { isActive: false },
+        });
+      }
+
+      return tx.workoutSchedule.create({
+        data: {
+          userId,
+          name: trimmedName,
+          description: dto.description?.trim() || null,
+          isActive: shouldBeActive,
+          days: {
+            create: daysCreateInput,
+          },
+        },
+        include: this.scheduleInclude,
+      });
+    });
+
+    return this.formatScheduleDto(created);
+  }
+
+  /**
+   * Update schedule group metadata (name, description)
+   */
+  async updateSchedule(
+    userId: string,
+    scheduleId: string,
+    dto: UpdateScheduleDto,
+  ): Promise<WorkoutScheduleDto> {
+    const schedule = await this.prisma.workoutSchedule.findFirst({
+      where: { id: scheduleId, deletedAt: null },
     });
 
     if (!schedule) {
-      schedule = await this.seedDefaultWeeklySchedule(userId);
+      throw new NotFoundException(`Workout schedule #${scheduleId} not found`);
     }
 
-    return this.formatScheduleDto(schedule);
+    if (schedule.userId !== userId) {
+      throw new ForbiddenException(
+        'You do not have permission to modify this schedule',
+      );
+    }
+
+    if (dto.name !== undefined && !dto.name.trim()) {
+      throw new BadRequestException('Schedule group name cannot be empty');
+    }
+
+    const updated = await this.prisma.workoutSchedule.update({
+      where: { id: scheduleId },
+      data: {
+        name: dto.name !== undefined ? dto.name.trim() : undefined,
+        description:
+          dto.description !== undefined
+            ? dto.description?.trim() || null
+            : undefined,
+      },
+      include: this.scheduleInclude,
+    });
+
+    return this.formatScheduleDto(updated);
+  }
+
+  /**
+   * Set a schedule group as the user's active schedule
+   */
+  async activateSchedule(
+    userId: string,
+    scheduleId: string,
+  ): Promise<WorkoutScheduleDto> {
+    const schedule = await this.prisma.workoutSchedule.findFirst({
+      where: { id: scheduleId, deletedAt: null },
+    });
+
+    if (!schedule) {
+      throw new NotFoundException(`Workout schedule #${scheduleId} not found`);
+    }
+
+    if (schedule.userId !== userId) {
+      throw new ForbiddenException(
+        'You do not have permission to activate this schedule',
+      );
+    }
+
+    const activated = await this.prisma.$transaction(async (tx) => {
+      await tx.workoutSchedule.updateMany({
+        where: { userId, isActive: true, deletedAt: null },
+        data: { isActive: false },
+      });
+
+      return tx.workoutSchedule.update({
+        where: { id: scheduleId },
+        data: { isActive: true },
+        include: this.scheduleInclude,
+      });
+    });
+
+    return this.formatScheduleDto(activated);
+  }
+
+  /**
+   * Soft-delete a schedule group (prevent deleting the last remaining group)
+   */
+  async deleteSchedule(
+    userId: string,
+    scheduleId: string,
+  ): Promise<{ success: boolean; message: string; activeScheduleId: string }> {
+    const schedule = await this.prisma.workoutSchedule.findFirst({
+      where: { id: scheduleId, deletedAt: null },
+    });
+
+    if (!schedule) {
+      throw new NotFoundException(`Workout schedule #${scheduleId} not found`);
+    }
+
+    if (schedule.userId !== userId) {
+      throw new ForbiddenException(
+        'You do not have permission to delete this schedule',
+      );
+    }
+
+    const otherSchedules = await this.prisma.workoutSchedule.findMany({
+      where: { userId, deletedAt: null, id: { not: scheduleId } },
+      orderBy: [{ isActive: 'desc' }, { createdAt: 'asc' }],
+    });
+
+    if (otherSchedules.length === 0) {
+      throw new BadRequestException(
+        'Cannot delete your last remaining workout schedule group',
+      );
+    }
+
+    const nextActiveId = schedule.isActive
+      ? otherSchedules[0].id
+      : otherSchedules.find((s) => s.isActive)?.id || otherSchedules[0].id;
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.workoutSchedule.update({
+        where: { id: scheduleId },
+        data: {
+          deletedAt: new Date(),
+          isActive: false,
+        },
+      });
+
+      if (schedule.isActive) {
+        await tx.workoutSchedule.update({
+          where: { id: nextActiveId },
+          data: { isActive: true },
+        });
+      }
+    });
+
+    return {
+      success: true,
+      message: 'Workout schedule group deleted',
+      activeScheduleId: nextActiveId,
+    };
   }
 
   /**
@@ -745,11 +1026,12 @@ export class SchedulesService {
   }
 
   /**
-   * Reset user schedule back to default 7-day split
+   * Reset user's active schedule back to default 7-day split
    */
   async resetToDefault(userId: string): Promise<WorkoutScheduleDto> {
-    await this.prisma.workoutSchedule.deleteMany({
-      where: { userId },
+    await this.prisma.workoutSchedule.updateMany({
+      where: { userId, isActive: true, deletedAt: null },
+      data: { deletedAt: new Date(), isActive: false },
     });
 
     const newSchedule = await this.seedDefaultWeeklySchedule(userId);
