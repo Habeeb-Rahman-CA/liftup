@@ -1,11 +1,11 @@
 {
-  "version": "1.4.0",
+  "version": "1.4.1",
   "releasedAt": "2026-12-24",
-  "title": "Custom Exercises, Avatar Colors & Faster PWA Launch",
+  "title": "Flexible Workout Switching & Time-Based Exercises",
   "notes": [
-    "Users can now add, edit, and delete their own private custom exercises alongside the shared library",
-    "Replaced avatar image URLs with 6 dark-mode avatar color presets and view/edit mode in Settings",
-    "Signed-in PWA launches now open directly to Dashboard without flashing the Get Started page",
-    "Instant cached session boot and automatic cold-start retry on Dashboard"
+    "Switch today's workout group in Workout Schedule without changing your weekly routine",
+    "Added Time tracking mode (minutes & seconds) for cardio, planks, runs, and holds alongside Reps",
+    "Refined Workout Schedule group and day cards with cleaner active/switched state indicators",
+    "Updated custom exercise indicator to a minimal user icon"
   ]
 }
