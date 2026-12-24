@@ -5,8 +5,7 @@ services:
     plan: free
     region: singapore
     healthCheckPath: /api/v1/health/ping
-    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @liftup/api prisma:generate && pnpm --filter @liftup/api build
-    preDeployCommand: pnpm --filter @liftup/api prisma:push
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @liftup/api prisma:generate && pnpm --filter @liftup/api prisma:push && pnpm --filter @liftup/api build
     startCommand: node apps/api/dist/main.js
     envVars:
       - key: NODE_ENV
