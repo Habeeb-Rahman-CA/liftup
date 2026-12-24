@@ -498,6 +498,11 @@ function LibraryPageContent() {
                           <Badge className="bg-zinc-950 text-emerald-400 border-zinc-800 text-[10px] font-medium uppercase px-2 py-0">
                             {exercise.category}
                           </Badge>
+                          {exercise.isCustom && (
+                            <Badge className="bg-emerald-950/60 text-emerald-300 border-emerald-800/80 text-[9px] font-mono uppercase px-1.5 py-0">
+                              Custom
+                            </Badge>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-2 text-xs text-zinc-400 flex-wrap">
@@ -521,18 +526,22 @@ function LibraryPageContent() {
                         className="flex items-center gap-1 shrink-0"
                         onClick={e => e.stopPropagation()}
                       >
-                        <EditButton
-                          onClick={() => {
-                            setEditingExercise(exercise);
-                            setExerciseDialogOpen(true);
-                          }}
-                          title="Edit Exercise"
-                        />
+                        {(exercise.isCustom || user?.role === 'ADMIN') && (
+                          <>
+                            <EditButton
+                              onClick={() => {
+                                setEditingExercise(exercise);
+                                setExerciseDialogOpen(true);
+                              }}
+                              title="Edit Exercise"
+                            />
 
-                        <DeleteButton
-                          onClick={() => setDeleteExerciseTarget(exercise)}
-                          title="Delete Exercise"
-                        />
+                            <DeleteButton
+                              onClick={() => setDeleteExerciseTarget(exercise)}
+                              title="Delete Exercise"
+                            />
+                          </>
+                        )}
 
                         <div
                           onClick={() =>

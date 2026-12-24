@@ -81,24 +81,55 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
-  // Initial auth bootstrap (offline-resilient & cold-start tolerant)
+  // Initial auth bootstrap (instant hydration from cache + background verification)
   useEffect(() => {
+    const decodeFallbackUser = (jwt: string): UserProfile | null => {
+      try {
+        const parts = jwt.split('.');
+        if (parts.length !== 3) return null;
+        const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const payload = JSON.parse(atob(base64)) as {
+          sub?: string;
+          email?: string;
+          role?: 'USER' | 'ADMIN';
+        };
+        if (!payload.sub || !payload.email) return null;
+        const now = new Date().toISOString();
+        return {
+          id: payload.sub,
+          email: payload.email,
+          name: null,
+          avatar: null,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+          role: payload.role || 'USER',
+          createdAt: now,
+          updatedAt: now,
+        };
+      } catch {
+        return null;
+      }
+    };
+
     const initAuth = async () => {
       const storedToken = getStoredAccessToken();
       const storedRefresh = getStoredRefreshToken();
-      const cachedUser = getCachedUser();
+      const cachedUser = getCachedUser() || (storedToken ? decodeFallbackUser(storedToken) : null);
 
-      // Offline boot: keep user signed in using cached profile if tokens exist
+      // Instant boot: if we have a cached/decoded user and tokens, unblock the UI immediately
+      // and verify/refresh in the background instead of blocking on a 30s Render cold start.
+      if (cachedUser && (storedToken || storedRefresh)) {
+        setToken(storedToken || null);
+        setUser(cachedUser);
+        setLoading(false);
+      }
+
+      // Offline boot: nothing to verify over network
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        if (cachedUser && (storedToken || storedRefresh)) {
-          setToken(storedToken || null);
-          setUser(cachedUser);
-        }
         setLoading(false);
         return;
       }
 
-      // If we have a non-expired access token, verify it
+      // If we have a non-expired access token, verify it in background
       if (storedToken && !isTokenExpiringSoon(storedToken, 60)) {
         setToken(storedToken);
         const meResult = await fetchCurrentUser(storedToken);
@@ -107,9 +138,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setLoading(false);
           return;
         }
-        if (meResult.status === 'transient_error' && cachedUser) {
-          // Backend cold-starting or temporary network glitch — keep session alive
-          setUser(cachedUser);
+        if (meResult.status === 'transient_error') {
           setLoading(false);
           return;
         }
@@ -128,17 +157,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const meResult = await fetchCurrentUser(refreshResult.tokens.accessToken);
           if (meResult.status === 'ok') {
             setUser(meResult.profile);
-          } else if (meResult.status === 'transient_error' && cachedUser) {
-            setUser(cachedUser);
           }
           setLoading(false);
           return;
         }
 
-        if (refreshResult.status === 'transient_error' && cachedUser) {
+        if (refreshResult.status === 'transient_error') {
           // Do not log out on transient error / cold start
-          setToken(storedToken || null);
-          setUser(cachedUser);
           setLoading(false);
           return;
         }

@@ -219,6 +219,8 @@ export interface ExerciseDto {
   defaultRepsMax?: number | null;
   orderIndex: number;
   isActive: boolean;
+  isCustom?: boolean;
+  userId?: string | null;
   createdAt: string;
   updatedAt: string;
 }

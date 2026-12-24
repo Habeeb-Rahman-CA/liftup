@@ -18,7 +18,7 @@ export default function WelcomePage() {
     }
   }, [user, authLoading, router]);
 
-  if (authLoading && user) {
+  if (authLoading || user) {
     return (
       <div className="flex-1 min-h-[100dvh] flex items-center justify-center p-8 bg-zinc-950">
         <div className="h-6 w-6 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />

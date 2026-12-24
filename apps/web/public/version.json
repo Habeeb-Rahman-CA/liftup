@@ -1,11 +1,11 @@
 {
-  "version": "1.3.0",
-  "releasedAt": "2026-12-22",
-  "title": "Settings & Daily Workout Push Notifications",
+  "version": "1.4.0",
+  "releasedAt": "2026-12-24",
+  "title": "Custom Exercises, Avatar Colors & Faster PWA Launch",
   "notes": [
-    "Added a dedicated Settings page accessible from the profile menu",
-    "Update your username and avatar directly from Settings",
-    "Added PWA Web Push notifications (VAPID) with a configurable daily workout reminder time",
-    "Added a Send Test Notification button to verify push delivery on your device"
+    "Users can now add, edit, and delete their own private custom exercises alongside the shared library",
+    "Replaced avatar image URLs with 6 dark-mode avatar color presets and view/edit mode in Settings",
+    "Signed-in PWA launches now open directly to Dashboard without flashing the Get Started page",
+    "Instant cached session boot and automatic cold-start retry on Dashboard"
   ]
 }

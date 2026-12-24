@@ -8,6 +8,8 @@ export function middleware(request: NextRequest) {
   const hasSession = Boolean(accessToken || refreshToken);
 
   const isAuthRoute = pathname === '/login' || pathname === '/register';
+  const isWelcomeRoute = pathname === '/';
+  const hasAuthReason = Boolean(request.nextUrl.searchParams.get('reason'));
   const protectedPrefixes = [
     '/dashboard',
     '/workouts',
@@ -22,8 +24,13 @@ export function middleware(request: NextRequest) {
     prefix => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 
-  // If user is already authenticated (or has a valid refresh token) and visits login/register, redirect to dashboard
-  if (isAuthRoute && hasSession) {
+  // Skip the "Get Started" landing page when the user already has a session
+  if (isWelcomeRoute && hasSession) {
+    return NextResponse.redirect(new URL('/dashboard', request.url));
+  }
+
+  // If user is already authenticated and visits login/register (without an explicit expiry reason), redirect to dashboard
+  if (isAuthRoute && hasSession && !hasAuthReason) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
@@ -39,6 +46,7 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/',
     '/dashboard/:path*',
     '/workouts/:path*',
     '/meals/:path*',

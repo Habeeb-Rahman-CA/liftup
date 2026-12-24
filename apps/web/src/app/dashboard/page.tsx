@@ -44,6 +44,7 @@ export default function DashboardPage() {
   const [todayMealsData, setTodayMealsData] = useState<TodayMealsResponseDto | null>(null);
   const [expandedMeals, setExpandedMeals] = useState<Record<string, boolean>>({});
   const [loadingSchedule, setLoadingSchedule] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [skipModalOpen, setSkipModalOpen] = useState(false);
   const [restModalOpen, setRestModalOpen] = useState(false);
 
@@ -114,23 +115,36 @@ export default function DashboardPage() {
     }
   }, [user, authLoading, router]);
 
-  useEffect(() => {
-    if (user) {
-      Promise.all([
-        schedulesApi.getTodayWorkout().catch(() => null),
+  const fetchDashboardData = React.useCallback(async (allowRetry = true) => {
+    setLoadError(null);
+    try {
+      const [today, progress, meals] = await Promise.all([
+        schedulesApi.getTodayWorkout(),
         progressionApi.getOverview().catch(() => null),
         mealsApi.getToday().catch(() => null),
-      ])
-        .then(([today, progress, meals]) => {
-          if (today) setTodayData(today);
-          if (progress) setProgressionOverview(progress);
-          if (meals) setTodayMealsData(meals);
-        })
-        .finally(() => {
-          setLoadingSchedule(false);
-        });
+      ]);
+      setTodayData(today);
+      if (progress) setProgressionOverview(progress);
+      if (meals) setTodayMealsData(meals);
+    } catch (err: any) {
+      if (allowRetry && typeof navigator !== 'undefined' && navigator.onLine) {
+        // Render cold-start recovery: retry once after a short delay
+        await new Promise(resolve => setTimeout(resolve, 2500));
+        return fetchDashboardData(false);
+      }
+      setLoadError(
+        err?.message || 'Server is waking up or temporarily unreachable. Tap Retry to load.',
+      );
+    } finally {
+      setLoadingSchedule(false);
     }
-  }, [user]);
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      void fetchDashboardData(true);
+    }
+  }, [user, fetchDashboardData]);
 
   // Calculate completed workout stats if workout finished today
   const completedStats = React.useMemo(() => {
@@ -210,6 +224,25 @@ export default function DashboardPage() {
           </p>
         </div>
       </div>
+
+      {loadError && !todayData && (
+        <div className="p-4 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-xs text-zinc-300">
+            <AlertCircle className="h-4 w-4 text-amber-400 shrink-0" />
+            <span>{loadError}</span>
+          </div>
+          <Button
+            size="sm"
+            onClick={() => {
+              setLoadingSchedule(true);
+              void fetchDashboardData(false);
+            }}
+            className="bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 text-xs h-8 px-3 rounded-xl shrink-0"
+          >
+            Retry
+          </Button>
+        </div>
+      )}
 
       {/* TODAY'S WORKOUT SPOTLIGHT & UPCOMING WORKOUT */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">

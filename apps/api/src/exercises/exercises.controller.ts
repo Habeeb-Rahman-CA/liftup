@@ -23,58 +23,57 @@ import { UpdateExerciseDto } from './dto/update-exercise.dto.js';
 import { QueryExerciseDto } from './dto/query-exercise.dto.js';
 import { ReorderExercisesDto } from './dto/reorder-exercises.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
-import { RolesGuard } from '../auth/guards/roles.guard.js';
-import { Roles } from '../auth/decorators/roles.decorator.js';
-import { Public } from '../auth/decorators/public.decorator.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import type { ExerciseDto, UserProfile } from '@liftup/types';
 
 @ApiTags('Exercises')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard)
 @Controller({ path: 'exercises', version: '1' })
 export class ExercisesController {
   constructor(private readonly exercisesService: ExercisesService) {}
 
-  @Public()
   @Get()
   @ApiOperation({
     summary:
-      'List all exercises with optional category, search, and status filters',
+      'List all exercises visible to the user (global catalog + user custom exercises)',
   })
   @SwaggerApiResponse({
     status: 200,
     description: 'List of exercises retrieved',
   })
-  async findAll(@Query() query: QueryExerciseDto): Promise<ExerciseDto[]> {
-    return this.exercisesService.findAll(query);
+  async findAll(
+    @Query() query: QueryExerciseDto,
+    @CurrentUser('id') userId?: string,
+  ): Promise<ExerciseDto[]> {
+    return this.exercisesService.findAll(query, userId);
   }
 
-  @Public()
   @Get('categories')
   @ApiOperation({ summary: 'Get all distinct exercise categories with counts' })
   @SwaggerApiResponse({
     status: 200,
     description: 'Categories with counts retrieved',
   })
-  async getCategories(): Promise<
-    { category: string; count: number; activeCount: number }[]
-  > {
-    return this.exercisesService.getCategories();
+  async getCategories(
+    @CurrentUser('id') userId?: string,
+  ): Promise<{ category: string; count: number; activeCount: number }[]> {
+    return this.exercisesService.getCategories(userId);
   }
 
-  @Public()
   @Get(':id')
   @ApiOperation({ summary: 'Get single exercise by ID' })
   @SwaggerApiResponse({ status: 200, description: 'Exercise retrieved' })
   @SwaggerApiResponse({ status: 404, description: 'Exercise not found' })
-  async findOne(@Param('id') id: string): Promise<ExerciseDto> {
-    return this.exercisesService.findOne(id);
+  async findOne(
+    @Param('id') id: string,
+    @CurrentUser('id') userId?: string,
+  ): Promise<ExerciseDto> {
+    return this.exercisesService.findOne(id, userId);
   }
 
   @Post()
-  @Roles('ADMIN')
-  @ApiOperation({ summary: 'Create new master exercise (Admin Only)' })
+  @ApiOperation({ summary: 'Create new exercise' })
   @SwaggerApiResponse({
     status: 201,
     description: 'Exercise created successfully',
@@ -87,9 +86,8 @@ export class ExercisesController {
   }
 
   @Post('reorder')
-  @Roles('ADMIN')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Batch reorder exercises (Admin Only)' })
+  @ApiOperation({ summary: 'Batch reorder exercises' })
   @SwaggerApiResponse({ status: 200, description: 'Exercises reordered' })
   async reorder(
     @Body() dto: ReorderExercisesDto,
@@ -99,8 +97,7 @@ export class ExercisesController {
   }
 
   @Patch(':id')
-  @Roles('ADMIN')
-  @ApiOperation({ summary: 'Update exercise details (Admin Only)' })
+  @ApiOperation({ summary: 'Update exercise details' })
   @SwaggerApiResponse({ status: 200, description: 'Exercise updated' })
   async update(
     @Param('id') id: string,
@@ -111,9 +108,8 @@ export class ExercisesController {
   }
 
   @Patch(':id/toggle-active')
-  @Roles('ADMIN')
   @ApiOperation({
-    summary: 'Toggle exercise active / deactivated state (Admin Only)',
+    summary: 'Toggle exercise active / deactivated state',
   })
   @SwaggerApiResponse({
     status: 200,
@@ -127,8 +123,7 @@ export class ExercisesController {
   }
 
   @Delete(':id')
-  @Roles('ADMIN')
-  @ApiOperation({ summary: 'Delete or archive exercise (Admin Only)' })
+  @ApiOperation({ summary: 'Delete or archive exercise' })
   @SwaggerApiResponse({
     status: 200,
     description: 'Exercise deleted or archived',

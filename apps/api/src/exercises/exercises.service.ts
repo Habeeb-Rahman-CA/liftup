@@ -16,7 +16,38 @@ import type { ExerciseDto, UserProfile } from '@liftup/types';
 export class ExercisesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(query: QueryExerciseDto): Promise<ExerciseDto[]> {
+  private buildVisibilityFilter(userId?: string) {
+    return {
+      OR: [{ isCustom: false }, ...(userId ? [{ userId }] : [])],
+    };
+  }
+
+  private assertCanModify(
+    exercise: { isCustom: boolean; userId: string | null },
+    user?: UserProfile,
+  ) {
+    const isAdmin = user?.role === 'ADMIN';
+    if (!exercise.isCustom && !isAdmin) {
+      throw new ForbiddenException(
+        'Only administrators can modify standard global exercises',
+      );
+    }
+    if (
+      exercise.isCustom &&
+      exercise.userId &&
+      exercise.userId !== user?.id &&
+      !isAdmin
+    ) {
+      throw new ForbiddenException(
+        'You do not have permission to modify this custom exercise',
+      );
+    }
+  }
+
+  async findAll(
+    query: QueryExerciseDto,
+    userId?: string,
+  ): Promise<ExerciseDto[]> {
     const {
       category,
       search,
@@ -25,7 +56,9 @@ export class ExercisesService {
       sortOrder = 'asc',
     } = query;
 
-    const where: any = {};
+    const where: any = {
+      ...this.buildVisibilityFilter(userId),
+    };
 
     if (category && category !== 'ALL') {
       where.category = {
@@ -36,10 +69,14 @@ export class ExercisesService {
 
     if (search && search.trim()) {
       const term = search.trim();
-      where.OR = [
-        { name: { contains: term, mode: 'insensitive' } },
-        { description: { contains: term, mode: 'insensitive' } },
-        { category: { contains: term, mode: 'insensitive' } },
+      where.AND = [
+        {
+          OR: [
+            { name: { contains: term, mode: 'insensitive' } },
+            { description: { contains: term, mode: 'insensitive' } },
+            { category: { contains: term, mode: 'insensitive' } },
+          ],
+        },
       ];
     }
 
@@ -66,10 +103,11 @@ export class ExercisesService {
     return exercises.map(this.formatExercise);
   }
 
-  async getCategories(): Promise<
-    { category: string; count: number; activeCount: number }[]
-  > {
+  async getCategories(
+    userId?: string,
+  ): Promise<{ category: string; count: number; activeCount: number }[]> {
     const exercises = await this.prisma.exercise.findMany({
+      where: this.buildVisibilityFilter(userId),
       select: {
         category: true,
         isActive: true,
@@ -98,12 +136,15 @@ export class ExercisesService {
     }));
   }
 
-  async findOne(id: string): Promise<ExerciseDto> {
+  async findOne(id: string, userId?: string): Promise<ExerciseDto> {
     const exercise = await this.prisma.exercise.findUnique({
       where: { id },
     });
 
-    if (!exercise) {
+    if (
+      !exercise ||
+      (exercise.isCustom && exercise.userId && exercise.userId !== userId)
+    ) {
       throw new NotFoundException(`Exercise with ID '${id}' not found`);
     }
 
@@ -112,13 +153,18 @@ export class ExercisesService {
 
   async create(
     dto: CreateExerciseDto,
-    _user?: UserProfile,
+    user?: UserProfile,
   ): Promise<ExerciseDto> {
     const categoryUpper = dto.category.trim().toUpperCase();
+    const userId = user?.id;
+    const isAdmin = user?.role === 'ADMIN';
 
-    // Check duplicate name
+    // Check duplicate name only within exercises visible to this user
     const existing = await this.prisma.exercise.findFirst({
-      where: { name: { equals: dto.name.trim(), mode: 'insensitive' } },
+      where: {
+        name: { equals: dto.name.trim(), mode: 'insensitive' },
+        ...this.buildVisibilityFilter(userId),
+      },
     });
 
     if (existing) {
@@ -147,6 +193,8 @@ export class ExercisesService {
         defaultRepsMax: dto.defaultRepsMax ?? 12,
         orderIndex,
         isActive: dto.isActive !== undefined ? dto.isActive : true,
+        isCustom: !isAdmin,
+        userId: !isAdmin ? userId || null : null,
       },
     });
 
@@ -158,13 +206,6 @@ export class ExercisesService {
     dto: UpdateExerciseDto,
     user?: UserProfile,
   ): Promise<ExerciseDto> {
-    const isAdmin = user?.role === 'ADMIN';
-    if (!isAdmin) {
-      throw new ForbiddenException(
-        'Only administrators can modify global system exercises',
-      );
-    }
-
     const exercise = await this.prisma.exercise.findUnique({
       where: { id },
     });
@@ -172,6 +213,8 @@ export class ExercisesService {
     if (!exercise) {
       throw new NotFoundException(`Exercise with ID '${id}' not found`);
     }
+
+    this.assertCanModify(exercise, user);
 
     if (
       dto.name &&
@@ -181,6 +224,7 @@ export class ExercisesService {
         where: {
           name: { equals: dto.name.trim(), mode: 'insensitive' },
           id: { not: id },
+          ...this.buildVisibilityFilter(user?.id),
         },
       });
 
@@ -220,13 +264,6 @@ export class ExercisesService {
   }
 
   async toggleActive(id: string, user?: UserProfile): Promise<ExerciseDto> {
-    const isAdmin = user?.role === 'ADMIN';
-    if (!isAdmin) {
-      throw new ForbiddenException(
-        'Only administrators can modify exercise activation state',
-      );
-    }
-
     const exercise = await this.prisma.exercise.findUnique({
       where: { id },
     });
@@ -234,6 +271,8 @@ export class ExercisesService {
     if (!exercise) {
       throw new NotFoundException(`Exercise with ID '${id}' not found`);
     }
+
+    this.assertCanModify(exercise, user);
 
     const updated = await this.prisma.exercise.update({
       where: { id },
@@ -249,15 +288,23 @@ export class ExercisesService {
     dto: ReorderExercisesDto,
     user?: UserProfile,
   ): Promise<{ success: boolean; updatedCount: number }> {
-    const isAdmin = user?.role === 'ADMIN';
-    if (!isAdmin) {
-      throw new ForbiddenException(
-        'Only administrators can reorder global exercises',
-      );
-    }
-
     if (!dto.items || dto.items.length === 0) {
       throw new BadRequestException('No items provided for reordering');
+    }
+
+    if (user?.role !== 'ADMIN') {
+      const ids = dto.items.map((item) => item.id);
+      const unauthorized = await this.prisma.exercise.findFirst({
+        where: {
+          id: { in: ids },
+          OR: [{ isCustom: false }, { userId: { not: user?.id ?? '' } }],
+        },
+      });
+      if (unauthorized) {
+        throw new ForbiddenException(
+          'You can only reorder your own custom exercises',
+        );
+      }
     }
 
     await this.prisma.$transaction(
@@ -279,13 +326,6 @@ export class ExercisesService {
     id: string,
     user?: UserProfile,
   ): Promise<{ success: boolean; message: string }> {
-    const isAdmin = user?.role === 'ADMIN';
-    if (!isAdmin) {
-      throw new ForbiddenException(
-        'Only administrators can delete global system exercises',
-      );
-    }
-
     const exercise = await this.prisma.exercise.findUnique({
       where: { id },
       include: {
@@ -301,6 +341,8 @@ export class ExercisesService {
     if (!exercise) {
       throw new NotFoundException(`Exercise with ID '${id}' not found`);
     }
+
+    this.assertCanModify(exercise, user);
 
     const logCount = exercise._count.exerciseLogs;
     const routineCount = exercise._count.workoutDayExercises;
@@ -339,6 +381,8 @@ export class ExercisesService {
       defaultRepsMax: exercise.defaultRepsMax,
       orderIndex: exercise.orderIndex ?? 0,
       isActive: exercise.isActive,
+      isCustom: Boolean(exercise.isCustom),
+      userId: exercise.userId ?? null,
       createdAt: exercise.createdAt.toISOString(),
       updatedAt: exercise.updatedAt.toISOString(),
     };
