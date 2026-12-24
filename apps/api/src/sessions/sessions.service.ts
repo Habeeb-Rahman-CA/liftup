@@ -104,7 +104,12 @@ export class SessionsService {
             // Pre-populate exercise logs from routine
             workoutDay.exercises.forEach((assignedEx, exIdx) => {
               const targetSetsCount = assignedEx.targetSets || 3;
+              const isTimeBased = assignedEx.exercise?.trackingType === 'TIME';
               const targetReps = assignedEx.targetRepsMin || 10;
+              const targetDuration =
+                assignedEx.targetDurationSeconds ??
+                assignedEx.exercise?.defaultDurationSeconds ??
+                60;
               const setLogsData: any[] = [];
 
               // 1 optional warmup set + working sets
@@ -112,7 +117,8 @@ export class SessionsService {
                 setLogsData.push({
                   type: SetType.WORKING,
                   setNumber: s,
-                  reps: targetReps,
+                  reps: isTimeBased ? null : targetReps,
+                  durationSeconds: isTimeBased ? targetDuration : null,
                   weight: null,
                   completed: false,
                   note: null,
@@ -647,14 +653,17 @@ export class SessionsService {
       dto.order !== undefined ? dto.order : session.exerciseLogs.length + 1;
 
     const defaultSets = exercise.defaultSets || 3;
+    const isTimeBased = exercise.trackingType === 'TIME';
     const defaultReps = exercise.defaultRepsMin || 10;
+    const defaultDuration = exercise.defaultDurationSeconds ?? 60;
     const initialSets: any[] = [];
 
     for (let s = 1; s <= defaultSets; s++) {
       initialSets.push({
         type: SetType.WORKING,
         setNumber: s,
-        reps: defaultReps,
+        reps: isTimeBased ? null : defaultReps,
+        durationSeconds: isTimeBased ? defaultDuration : null,
         weight: null,
         completed: false,
       });
@@ -733,6 +742,7 @@ export class SessionsService {
         type: dto.type || SetType.WORKING,
         setNumber: nextSetNumber,
         reps: dto.reps ?? null,
+        durationSeconds: dto.durationSeconds ?? null,
         weight: dto.weight ?? null,
         rpe: dto.rpe ?? null,
         completed: dto.completed ?? false,
@@ -770,6 +780,8 @@ export class SessionsService {
         type: dto.type ?? undefined,
         setNumber: dto.setNumber ?? undefined,
         reps: dto.reps !== undefined ? dto.reps : undefined,
+        durationSeconds:
+          dto.durationSeconds !== undefined ? dto.durationSeconds : undefined,
         weight: dto.weight !== undefined ? dto.weight : undefined,
         rpe: dto.rpe !== undefined ? dto.rpe : undefined,
         completed: dto.completed !== undefined ? dto.completed : undefined,
@@ -1038,6 +1050,8 @@ export class SessionsService {
             defaultSets: raw.exercise.defaultSets,
             defaultRepsMin: raw.exercise.defaultRepsMin,
             defaultRepsMax: raw.exercise.defaultRepsMax,
+            trackingType: raw.exercise.trackingType ?? 'REPS',
+            defaultDurationSeconds: raw.exercise.defaultDurationSeconds ?? null,
             orderIndex: raw.exercise.orderIndex,
             isActive: raw.exercise.isActive,
             createdAt: new Date(raw.exercise.createdAt).toISOString(),
@@ -1059,6 +1073,7 @@ export class SessionsService {
       type: raw.type as any,
       setNumber: raw.setNumber,
       reps: raw.reps ?? null,
+      durationSeconds: raw.durationSeconds ?? null,
       weight:
         raw.weight !== null && raw.weight !== undefined
           ? Number(raw.weight)

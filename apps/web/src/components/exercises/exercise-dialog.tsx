@@ -1,9 +1,14 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Button, Input, Label, Modal, ErrorBanner } from '@/components/ui';
-import { Loader2, Dumbbell, Sparkles } from 'lucide-react';
-import type { ExerciseDto, CreateExercisePayload, UpdateExercisePayload } from '@liftup/types';
+import { Button, Input, Label, Modal, ErrorBanner, SegmentedTabs } from '@/components/ui';
+import { Loader2, Dumbbell, Sparkles, Repeat, Timer } from 'lucide-react';
+import type {
+  ExerciseDto,
+  ExerciseTrackingType,
+  CreateExercisePayload,
+  UpdateExercisePayload,
+} from '@liftup/types';
 
 interface ExerciseDialogProps {
   isOpen: boolean;
@@ -37,8 +42,11 @@ export function ExerciseDialog({
   const [description, setDescription] = useState('');
   const [instructions, setInstructions] = useState('');
   const [defaultSets, setDefaultSets] = useState(3);
+  const [trackingType, setTrackingType] = useState<ExerciseTrackingType>('REPS');
   const [defaultRepsMin, setDefaultRepsMin] = useState(8);
   const [defaultRepsMax, setDefaultRepsMax] = useState(12);
+  const [durationMinutes, setDurationMinutes] = useState(1);
+  const [durationSeconds, setDurationSeconds] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,8 +67,12 @@ export function ExerciseDialog({
       setDescription(exerciseToEdit.description || '');
       setInstructions(exerciseToEdit.instructions || '');
       setDefaultSets(exerciseToEdit.defaultSets ?? 3);
+      setTrackingType(exerciseToEdit.trackingType ?? 'REPS');
       setDefaultRepsMin(exerciseToEdit.defaultRepsMin ?? 8);
       setDefaultRepsMax(exerciseToEdit.defaultRepsMax ?? 12);
+      const totalSec = exerciseToEdit.defaultDurationSeconds ?? 60;
+      setDurationMinutes(Math.floor(totalSec / 60));
+      setDurationSeconds(totalSec % 60);
     } else {
       setName('');
       setCategory('CHEST');
@@ -68,8 +80,11 @@ export function ExerciseDialog({
       setDescription('');
       setInstructions('');
       setDefaultSets(3);
+      setTrackingType('REPS');
       setDefaultRepsMin(8);
       setDefaultRepsMax(12);
+      setDurationMinutes(1);
+      setDurationSeconds(0);
     }
     setError(null);
   }, [exerciseToEdit, isOpen]);
@@ -90,6 +105,14 @@ export function ExerciseDialog({
       return;
     }
 
+    const totalDurationSeconds =
+      Math.max(0, Number(durationMinutes) || 0) * 60 + Math.max(0, Number(durationSeconds) || 0);
+
+    if (trackingType === 'TIME' && totalDurationSeconds < 1) {
+      setError('Duration must be at least 1 second.');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       await onSave({
@@ -98,8 +121,10 @@ export function ExerciseDialog({
         description: description.trim() || undefined,
         instructions: instructions.trim() || undefined,
         defaultSets: Number(defaultSets) || 3,
+        trackingType,
         defaultRepsMin: Number(defaultRepsMin) || 8,
         defaultRepsMax: Number(defaultRepsMax) || 12,
+        defaultDurationSeconds: trackingType === 'TIME' ? totalDurationSeconds : null,
         ...(exerciseToEdit && { isActive: exerciseToEdit.isActive }),
       });
       onClose();
@@ -192,6 +217,27 @@ export function ExerciseDialog({
         </div>
 
         {/* Defaults Grid: Sets, Reps Min, Reps Max */}
+        {/* Tracking Mode: Reps vs Time */}
+        <div className="space-y-1.5 pt-1">
+          <Label className="text-[11px] font-medium text-zinc-400">Tracking Type</Label>
+          <SegmentedTabs
+            value={trackingType}
+            onChange={setTrackingType}
+            options={[
+              {
+                value: 'REPS',
+                label: 'Reps',
+                icon: <Repeat className="h-3.5 w-3.5 shrink-0" />,
+              },
+              {
+                value: 'TIME',
+                label: 'Time',
+                icon: <Timer className="h-3.5 w-3.5 shrink-0" />,
+              },
+            ]}
+          />
+        </div>
+
         <div className="grid grid-cols-3 gap-2.5 pt-1">
           <div className="space-y-1">
             <Label htmlFor="ex-sets" className="text-[11px] font-medium text-zinc-400">
@@ -208,35 +254,73 @@ export function ExerciseDialog({
             />
           </div>
 
-          <div className="space-y-1">
-            <Label htmlFor="ex-reps-min" className="text-[11px] font-medium text-zinc-400">
-              Reps (Min)
-            </Label>
-            <Input
-              id="ex-reps-min"
-              type="number"
-              min="1"
-              max="200"
-              value={defaultRepsMin}
-              onChange={e => setDefaultRepsMin(parseInt(e.target.value) || 1)}
-              className="h-9 rounded-xl bg-zinc-900 border-zinc-800 text-zinc-100 text-center text-xs sm:text-sm"
-            />
-          </div>
+          {trackingType === 'TIME' ? (
+            <>
+              <div className="space-y-1">
+                <Label htmlFor="ex-dur-min" className="text-[11px] font-medium text-zinc-400">
+                  Minutes
+                </Label>
+                <Input
+                  id="ex-dur-min"
+                  type="number"
+                  min="0"
+                  max="1440"
+                  value={durationMinutes}
+                  onChange={e => setDurationMinutes(Math.max(0, parseInt(e.target.value) || 0))}
+                  className="h-9 rounded-xl bg-zinc-900 border-zinc-800 text-zinc-100 text-center text-xs sm:text-sm"
+                />
+              </div>
 
-          <div className="space-y-1">
-            <Label htmlFor="ex-reps-max" className="text-[11px] font-medium text-zinc-400">
-              Reps (Max)
-            </Label>
-            <Input
-              id="ex-reps-max"
-              type="number"
-              min="1"
-              max="200"
-              value={defaultRepsMax}
-              onChange={e => setDefaultRepsMax(parseInt(e.target.value) || 1)}
-              className="h-9 rounded-xl bg-zinc-900 border-zinc-800 text-zinc-100 text-center text-xs sm:text-sm"
-            />
-          </div>
+              <div className="space-y-1">
+                <Label htmlFor="ex-dur-sec" className="text-[11px] font-medium text-zinc-400">
+                  Seconds
+                </Label>
+                <Input
+                  id="ex-dur-sec"
+                  type="number"
+                  min="0"
+                  max="59"
+                  value={durationSeconds}
+                  onChange={e =>
+                    setDurationSeconds(Math.min(59, Math.max(0, parseInt(e.target.value) || 0)))
+                  }
+                  className="h-9 rounded-xl bg-zinc-900 border-zinc-800 text-zinc-100 text-center text-xs sm:text-sm"
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="space-y-1">
+                <Label htmlFor="ex-reps-min" className="text-[11px] font-medium text-zinc-400">
+                  Reps (Min)
+                </Label>
+                <Input
+                  id="ex-reps-min"
+                  type="number"
+                  min="1"
+                  max="200"
+                  value={defaultRepsMin}
+                  onChange={e => setDefaultRepsMin(parseInt(e.target.value) || 1)}
+                  className="h-9 rounded-xl bg-zinc-900 border-zinc-800 text-zinc-100 text-center text-xs sm:text-sm"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="ex-reps-max" className="text-[11px] font-medium text-zinc-400">
+                  Reps (Max)
+                </Label>
+                <Input
+                  id="ex-reps-max"
+                  type="number"
+                  min="1"
+                  max="200"
+                  value={defaultRepsMax}
+                  onChange={e => setDefaultRepsMax(parseInt(e.target.value) || 1)}
+                  className="h-9 rounded-xl bg-zinc-900 border-zinc-800 text-zinc-100 text-center text-xs sm:text-sm"
+                />
+              </div>
+            </>
+          )}
         </div>
 
         {/* Description */}

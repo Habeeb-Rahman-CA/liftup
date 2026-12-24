@@ -36,6 +36,15 @@ export class AssignExerciseDto {
   targetRepsMax?: number;
 
   @ApiPropertyOptional({
+    description: 'Target duration in seconds for TIME-based exercises',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(86400)
+  targetDurationSeconds?: number | null;
+
+  @ApiPropertyOptional({
     description: 'Order index within the day routine',
     default: 0,
   })

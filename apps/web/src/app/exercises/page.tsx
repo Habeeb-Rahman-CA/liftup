@@ -39,9 +39,11 @@ import {
   Flame,
   Scale,
   Sparkles,
+  User,
 } from 'lucide-react';
 import { ExerciseHistoryInline } from '@/components/exercises/exercise-history-inline';
 import { useDebounce } from '@/hooks/use-debounce';
+import { formatDuration } from '@/lib/constants';
 import type {
   ExerciseDto,
   CreateExercisePayload,
@@ -499,16 +501,21 @@ function LibraryPageContent() {
                             {exercise.category}
                           </Badge>
                           {exercise.isCustom && (
-                            <Badge className="bg-emerald-950/60 text-emerald-300 border-emerald-800/80 text-[9px] font-mono uppercase px-1.5 py-0">
-                              Custom
-                            </Badge>
+                            <span
+                              title="Custom exercise"
+                              aria-label="Custom exercise"
+                              className="inline-flex items-center text-emerald-400 shrink-0"
+                            >
+                              <User className="h-3.5 w-3.5" />
+                            </span>
                           )}
                         </div>
 
                         <div className="flex items-center gap-2 text-xs text-zinc-400 flex-wrap">
                           <span className="font-mono text-[11px] text-zinc-300">
-                            {exercise.defaultSets ?? 3} Sets × {exercise.defaultRepsMin ?? 8}-
-                            {exercise.defaultRepsMax ?? 12} Reps
+                            {exercise.trackingType === 'TIME'
+                              ? `${exercise.defaultSets ?? 3} ${(exercise.defaultSets ?? 3) === 1 ? 'Set' : 'Sets'} × ${formatDuration(exercise.defaultDurationSeconds ?? 60)}`
+                              : `${exercise.defaultSets ?? 3} Sets × ${exercise.defaultRepsMin ?? 8}-${exercise.defaultRepsMax ?? 12} Reps`}
                           </span>
                           {exercise.description && (
                             <>

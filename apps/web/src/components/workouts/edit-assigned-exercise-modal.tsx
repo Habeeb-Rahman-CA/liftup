@@ -24,9 +24,13 @@ export function EditAssignedExerciseModal({
   onClose,
   onSave,
 }: EditAssignedExerciseModalProps) {
+  const isTimeBased = assignedExercise?.exercise?.trackingType === 'TIME';
+
   const [targetSets, setTargetSets] = useState<number>(3);
   const [targetRepsMin, setTargetRepsMin] = useState<number>(8);
   const [targetRepsMax, setTargetRepsMax] = useState<number>(12);
+  const [durationMinutes, setDurationMinutes] = useState<number>(1);
+  const [durationSeconds, setDurationSeconds] = useState<number>(0);
   const [note, setNote] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +41,12 @@ export function EditAssignedExerciseModal({
       setTargetSets(assignedExercise.targetSets || 3);
       setTargetRepsMin(assignedExercise.targetRepsMin || 8);
       setTargetRepsMax(assignedExercise.targetRepsMax || 12);
+      const totalSec =
+        assignedExercise.targetDurationSeconds ??
+        assignedExercise.exercise?.defaultDurationSeconds ??
+        60;
+      setDurationMinutes(Math.floor(totalSec / 60));
+      setDurationSeconds(totalSec % 60);
       setNote(assignedExercise.note || '');
       setError(null);
     }
@@ -46,6 +56,13 @@ export function EditAssignedExerciseModal({
     e.preventDefault();
     if (!assignedExercise) return;
 
+    const totalSec =
+      Math.max(0, Number(durationMinutes) || 0) * 60 + Math.max(0, Number(durationSeconds) || 0);
+    if (isTimeBased && totalSec < 1) {
+      setError('Target duration must be at least 1 second');
+      return;
+    }
+
     try {
       setSubmitting(true);
       setError(null);
@@ -53,6 +70,7 @@ export function EditAssignedExerciseModal({
         targetSets: Number(targetSets) || 3,
         targetRepsMin: Number(targetRepsMin) || 8,
         targetRepsMax: Number(targetRepsMax) || 12,
+        targetDurationSeconds: isTimeBased ? totalSec : null,
         note: note.trim() || null,
       });
       onClose();
@@ -93,11 +111,11 @@ export function EditAssignedExerciseModal({
           )}
         </div>
 
-        {/* Sets and Reps */}
+        {/* Sets and Reps / Time */}
         <div className="p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 space-y-3">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-400">
             <Layers className="h-3.5 w-3.5" />
-            <span>Target Sets & Reps</span>
+            <span>{isTimeBased ? 'Target Sets & Duration' : 'Target Sets & Reps'}</span>
           </div>
 
           <div className="grid grid-cols-3 gap-2.5">
@@ -112,28 +130,59 @@ export function EditAssignedExerciseModal({
                 className="bg-zinc-950 border-zinc-800 text-zinc-100 text-xs h-8 rounded-lg text-center focus:border-emerald-600"
               />
             </div>
-            <div>
-              <label className="text-[10px] text-zinc-400 block mb-1">Min Reps</label>
-              <Input
-                type="number"
-                min="1"
-                max="100"
-                value={targetRepsMin}
-                onChange={e => setTargetRepsMin(Math.max(1, parseInt(e.target.value) || 1))}
-                className="bg-zinc-950 border-zinc-800 text-zinc-100 text-xs h-8 rounded-lg text-center focus:border-emerald-600"
-              />
-            </div>
-            <div>
-              <label className="text-[10px] text-zinc-400 block mb-1">Max Reps</label>
-              <Input
-                type="number"
-                min="1"
-                max="100"
-                value={targetRepsMax}
-                onChange={e => setTargetRepsMax(Math.max(1, parseInt(e.target.value) || 1))}
-                className="bg-zinc-950 border-zinc-800 text-zinc-100 text-xs h-8 rounded-lg text-center focus:border-emerald-600"
-              />
-            </div>
+            {isTimeBased ? (
+              <>
+                <div>
+                  <label className="text-[10px] text-zinc-400 block mb-1">Minutes</label>
+                  <Input
+                    type="number"
+                    min="0"
+                    max="1440"
+                    value={durationMinutes}
+                    onChange={e => setDurationMinutes(Math.max(0, parseInt(e.target.value) || 0))}
+                    className="bg-zinc-950 border-zinc-800 text-zinc-100 text-xs h-8 rounded-lg text-center focus:border-emerald-600"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] text-zinc-400 block mb-1">Seconds</label>
+                  <Input
+                    type="number"
+                    min="0"
+                    max="59"
+                    value={durationSeconds}
+                    onChange={e =>
+                      setDurationSeconds(Math.min(59, Math.max(0, parseInt(e.target.value) || 0)))
+                    }
+                    className="bg-zinc-950 border-zinc-800 text-zinc-100 text-xs h-8 rounded-lg text-center focus:border-emerald-600"
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <label className="text-[10px] text-zinc-400 block mb-1">Min Reps</label>
+                  <Input
+                    type="number"
+                    min="1"
+                    max="100"
+                    value={targetRepsMin}
+                    onChange={e => setTargetRepsMin(Math.max(1, parseInt(e.target.value) || 1))}
+                    className="bg-zinc-950 border-zinc-800 text-zinc-100 text-xs h-8 rounded-lg text-center focus:border-emerald-600"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] text-zinc-400 block mb-1">Max Reps</label>
+                  <Input
+                    type="number"
+                    min="1"
+                    max="100"
+                    value={targetRepsMax}
+                    onChange={e => setTargetRepsMax(Math.max(1, parseInt(e.target.value) || 1))}
+                    className="bg-zinc-950 border-zinc-800 text-zinc-100 text-xs h-8 rounded-lg text-center focus:border-emerald-600"
+                  />
+                </div>
+              </>
+            )}
           </div>
 
           <div>

@@ -10,11 +10,13 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { SkipWorkoutModal } from '@/components/workouts/skip-workout-modal';
 import { LogRestModal } from '@/components/workouts/log-rest-modal';
+import { getTodayWorkoutOverride } from '@/lib/today-workout-override';
 import {
   Dumbbell,
   CheckCircle2,
   Circle,
   ArrowRight,
+  ArrowLeftRight,
   BedDouble,
   Clock,
   Play,
@@ -33,7 +35,7 @@ import {
   Settings,
 } from 'lucide-react';
 import type { TodayWorkoutDto, ProgressOverviewDto, TodayMealsResponseDto } from '@liftup/types';
-import { DAY_NAMES } from '@/lib/constants';
+import { DAY_NAMES, formatDuration } from '@/lib/constants';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -47,6 +49,26 @@ export default function DashboardPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [skipModalOpen, setSkipModalOpen] = useState(false);
   const [restModalOpen, setRestModalOpen] = useState(false);
+  const [overrideDayId, setOverrideDayId] = useState<string | null>(null);
+
+  // Hydrate today's temporary workout override set from Workout Schedule
+  useEffect(() => {
+    setOverrideDayId(getTodayWorkoutOverride(todayData?.scheduleId));
+  }, [todayData?.scheduleId]);
+
+  // Effective workout displayed for today (switched workout if chosen in Workout Schedule, else scheduled day)
+  const effectiveToday = React.useMemo(() => {
+    if (!todayData) return null;
+    if (overrideDayId && todayData.availableWorkouts?.length) {
+      const match = todayData.availableWorkouts.find(d => d.id === overrideDayId);
+      if (match) return match;
+    }
+    return todayData.today;
+  }, [todayData, overrideDayId]);
+
+  const isSwitchedToday = Boolean(
+    effectiveToday && todayData?.today && effectiveToday.id !== todayData.today.id,
+  );
 
   const refreshTodayData = async () => {
     try {
@@ -94,7 +116,7 @@ export default function DashboardPage() {
     workoutDayId?: string;
   }) => {
     await sessionsApi.skip({
-      workoutDayId: data.workoutDayId || todayData?.today?.id,
+      workoutDayId: data.workoutDayId || effectiveToday?.id || todayData?.today?.id,
       skipReason: data.skipReason,
       note: data.note,
     });
@@ -103,7 +125,7 @@ export default function DashboardPage() {
 
   const handleLogRestToday = async (data: { note?: string; workoutDayId?: string }) => {
     await sessionsApi.logRest({
-      workoutDayId: data.workoutDayId || todayData?.today?.id,
+      workoutDayId: data.workoutDayId || effectiveToday?.id || todayData?.today?.id,
       note: data.note,
     });
     await refreshTodayData();
@@ -457,7 +479,9 @@ export default function DashboardPage() {
                                   {s.weight !== null && s.weight !== undefined
                                     ? `${s.weight}kg × `
                                     : ''}
-                                  {s.reps || 0}r
+                                  {s.durationSeconds
+                                    ? formatDuration(s.durationSeconds)
+                                    : `${s.reps || 0}r`}
                                 </span>
                               ))
                             )}
@@ -469,15 +493,15 @@ export default function DashboardPage() {
                 </div>
               </div>
             )
-          ) : todayData?.today ? (
+          ) : effectiveToday ? (
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <h2 className="text-lg sm:text-xl font-bold text-zinc-100">
-                      {todayData.today.name}
+                      {effectiveToday.name}
                     </h2>
-                    {todayData.today.isRestDay ? (
+                    {effectiveToday.isRestDay ? (
                       <Badge className="bg-zinc-800 text-zinc-300 border-zinc-700 text-[10px] font-normal gap-1">
                         <BedDouble className="h-3 w-3" />
                         Rest &amp; Recovery
@@ -485,19 +509,25 @@ export default function DashboardPage() {
                     ) : (
                       <Badge className="bg-emerald-950 text-emerald-300 border-emerald-700 text-[10px] font-normal gap-1">
                         <Dumbbell className="h-3 w-3" />
-                        {todayData.today.exercises?.length || 0} Exercises
+                        {effectiveToday.exercises?.length || 0} Exercises
+                      </Badge>
+                    )}
+                    {isSwitchedToday && (
+                      <Badge className="bg-sky-950/80 text-sky-300 border-sky-800/80 text-[10px] font-normal gap-1">
+                        <ArrowLeftRight className="h-2.5 w-2.5" />
+                        Switched for today
                       </Badge>
                     )}
                   </div>
-                  {todayData.today.description && (
+                  {effectiveToday.description && (
                     <p className="text-xs text-zinc-400 mt-1 max-w-xl line-clamp-2">
-                      {todayData.today.description}
+                      {effectiveToday.description}
                     </p>
                   )}
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                  {!todayData.today.isRestDay && (
+                  {!effectiveToday.isRestDay && (
                     <>
                       <Button
                         size="sm"
@@ -523,7 +553,7 @@ export default function DashboardPage() {
                     </>
                   )}
 
-                  {!todayData.today.isRestDay &&
+                  {!effectiveToday.isRestDay &&
                     (activeSession ? (
                       <Link href="/workouts/active">
                         <Button
@@ -534,7 +564,7 @@ export default function DashboardPage() {
                           <span>Resume Workout</span>
                         </Button>
                       </Link>
-                    ) : (todayData.today.exercises?.length || 0) === 0 ? (
+                    ) : (effectiveToday.exercises?.length || 0) === 0 ? (
                       <>
                         <Link href="/workouts">
                           <Button
@@ -550,8 +580,8 @@ export default function DashboardPage() {
                           size="sm"
                           onClick={() =>
                             startWorkout({
-                              workoutDayId: todayData.today!.id,
-                              name: todayData.today!.name,
+                              workoutDayId: effectiveToday.id,
+                              name: effectiveToday.name,
                             })
                           }
                           className="bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 text-xs h-8.5 px-3.5 rounded-xl font-semibold gap-1.5 shadow-md touch-manipulation active:scale-95"
@@ -565,8 +595,8 @@ export default function DashboardPage() {
                         size="sm"
                         onClick={() =>
                           startWorkout({
-                            workoutDayId: todayData.today!.id,
-                            name: todayData.today!.name,
+                            workoutDayId: effectiveToday.id,
+                            name: effectiveToday.name,
                           })
                         }
                         className="bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 text-xs h-8.5 px-3.5 rounded-xl font-semibold gap-1.5 shadow-md touch-manipulation active:scale-95"
@@ -579,10 +609,10 @@ export default function DashboardPage() {
               </div>
 
               {/* Today's Exercise Preview Chips */}
-              {!todayData.today.isRestDay && (todayData.today.exercises?.length || 0) > 0 && (
+              {!effectiveToday.isRestDay && (effectiveToday.exercises?.length || 0) > 0 && (
                 <div className="pt-2 border-t border-zinc-800/80">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
-                    {todayData.today.exercises!.slice(0, 4).map((ex, idx) => (
+                    {effectiveToday.exercises!.slice(0, 4).map((ex, idx) => (
                       <div
                         key={ex.id}
                         className="flex items-center justify-between p-2 rounded-lg bg-zinc-950/80 border border-zinc-800/80 text-xs"
@@ -596,13 +626,19 @@ export default function DashboardPage() {
                           </span>
                         </div>
                         <span className="text-[10px] text-emerald-400 font-mono shrink-0 ml-2">
-                          {ex.targetSets} × {ex.targetRepsMin}-{ex.targetRepsMax}
+                          {ex.exercise?.trackingType === 'TIME'
+                            ? `${ex.targetSets} × ${formatDuration(
+                                ex.targetDurationSeconds ??
+                                  ex.exercise?.defaultDurationSeconds ??
+                                  60,
+                              )}`
+                            : `${ex.targetSets} × ${ex.targetRepsMin}-${ex.targetRepsMax}`}
                         </span>
                       </div>
                     ))}
-                    {(todayData.today.exercises?.length || 0) > 4 && (
+                    {(effectiveToday.exercises?.length || 0) > 4 && (
                       <div className="sm:col-span-2 text-center text-[10px] text-zinc-500 pt-0.5">
-                        + {(todayData.today.exercises?.length || 0) - 4} more exercises in
+                        + {(effectiveToday.exercises?.length || 0) - 4} more exercises in
                         today&apos;s routine
                       </div>
                     )}
@@ -610,7 +646,7 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              {!todayData.today.isRestDay && (todayData.today.exercises?.length || 0) === 0 && (
+              {!effectiveToday.isRestDay && (effectiveToday.exercises?.length || 0) === 0 && (
                 <div className="pt-2 border-t border-zinc-800/80">
                   <div className="p-3 rounded-xl bg-zinc-950/60 border border-amber-900/40 text-xs text-zinc-400 flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -633,7 +669,7 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              {todayData.today.isRestDay && (
+              {effectiveToday.isRestDay && (
                 <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800/80 text-xs text-zinc-400 flex items-center gap-2.5">
                   <BedDouble className="h-4 w-4 text-emerald-400 shrink-0" />
                   <span>
@@ -1015,8 +1051,8 @@ export default function DashboardPage() {
       {/* Skip Workout Modal */}
       <SkipWorkoutModal
         isOpen={skipModalOpen}
-        workoutTitle={todayData?.today?.name || 'Workout Session'}
-        workoutDayId={todayData?.today?.id}
+        workoutTitle={effectiveToday?.name || 'Workout Session'}
+        workoutDayId={effectiveToday?.id}
         onClose={() => setSkipModalOpen(false)}
         onSkip={handleSkipToday}
       />
@@ -1024,8 +1060,8 @@ export default function DashboardPage() {
       {/* Log Rest Day Modal */}
       <LogRestModal
         isOpen={restModalOpen}
-        dayTitle={todayData?.today?.name || 'Rest Day'}
-        workoutDayId={todayData?.today?.id}
+        dayTitle={effectiveToday?.name || 'Rest Day'}
+        workoutDayId={effectiveToday?.id}
         onClose={() => setRestModalOpen(false)}
         onLogRest={handleLogRestToday}
       />

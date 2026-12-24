@@ -6,6 +6,7 @@ import {
   Min,
   Max,
   IsBoolean,
+  IsIn,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -72,6 +73,26 @@ export class CreateExerciseDto {
   @IsOptional()
   @Type(() => Number)
   defaultRepsMax?: number = 12;
+
+  @ApiPropertyOptional({
+    example: 'REPS',
+    description: 'Tracking mode: REPS or TIME (duration in seconds)',
+    enum: ['REPS', 'TIME'],
+  })
+  @IsOptional()
+  @IsIn(['REPS', 'TIME'])
+  trackingType?: 'REPS' | 'TIME' = 'REPS';
+
+  @ApiPropertyOptional({
+    example: 60,
+    description: 'Default target duration in seconds for TIME-based exercises',
+  })
+  @IsInt()
+  @Min(1)
+  @Max(86400)
+  @IsOptional()
+  @Type(() => Number)
+  defaultDurationSeconds?: number | null;
 
   @ApiPropertyOptional({
     example: 1,

@@ -35,6 +35,14 @@ export class CreateSetLogDto {
   reps?: number;
 
   @ApiPropertyOptional({
+    description: 'Duration performed in seconds (for TIME-based exercises)',
+    example: 60,
+  })
+  @IsOptional()
+  @IsNumber()
+  durationSeconds?: number;
+
+  @ApiPropertyOptional({
     description: 'Weight lifted (in kg/lbs)',
     example: 80.0,
   })

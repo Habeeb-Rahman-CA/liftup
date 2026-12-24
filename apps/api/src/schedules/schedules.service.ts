@@ -86,6 +86,7 @@ export class SchedulesService {
         targetSets: e.targetSets,
         targetRepsMin: e.targetRepsMin,
         targetRepsMax: e.targetRepsMax,
+        targetDurationSeconds: e.targetDurationSeconds ?? null,
         orderIndex: e.orderIndex,
         note: e.note,
         createdAt: e.createdAt.toISOString(),
@@ -100,6 +101,8 @@ export class SchedulesService {
               defaultSets: e.exercise.defaultSets,
               defaultRepsMin: e.exercise.defaultRepsMin,
               defaultRepsMax: e.exercise.defaultRepsMax,
+              trackingType: e.exercise.trackingType ?? 'REPS',
+              defaultDurationSeconds: e.exercise.defaultDurationSeconds ?? null,
               orderIndex: e.exercise.orderIndex,
               isActive: e.exercise.isActive,
               createdAt: e.exercise.createdAt.toISOString(),
@@ -244,6 +247,7 @@ export class SchedulesService {
               targetSets: ex.targetSets,
               targetRepsMin: ex.targetRepsMin,
               targetRepsMax: ex.targetRepsMax,
+              targetDurationSeconds: ex.targetDurationSeconds ?? null,
               orderIndex: ex.orderIndex,
               note: ex.note,
             })),
@@ -607,6 +611,9 @@ export class SchedulesService {
                 defaultSets: log.exercise.defaultSets,
                 defaultRepsMin: log.exercise.defaultRepsMin,
                 defaultRepsMax: log.exercise.defaultRepsMax,
+                trackingType: log.exercise.trackingType ?? 'REPS',
+                defaultDurationSeconds:
+                  log.exercise.defaultDurationSeconds ?? null,
                 orderIndex: log.exercise.orderIndex,
                 isActive: log.exercise.isActive,
                 createdAt: log.exercise.createdAt.toISOString(),
@@ -640,12 +647,15 @@ export class SchedulesService {
       };
     }
 
+    const availableWorkouts = days.filter((d) => !d.isRestDay);
+
     return {
       todayDayOfWeek,
       todayDayName,
       todayDateFormatted,
       today: todayDay,
       upcoming: upcomingDay,
+      availableWorkouts,
       scheduleId: scheduleDto.id,
       scheduleName: scheduleDto.name,
       completedToday: completedTodayDto,
@@ -753,6 +763,8 @@ export class SchedulesService {
         targetSets: dto.targetSets ?? exercise.defaultSets ?? 3,
         targetRepsMin: dto.targetRepsMin ?? exercise.defaultRepsMin ?? 8,
         targetRepsMax: dto.targetRepsMax ?? exercise.defaultRepsMax ?? 12,
+        targetDurationSeconds:
+          dto.targetDurationSeconds ?? exercise.defaultDurationSeconds ?? null,
         orderIndex: nextOrder,
         note: dto.note?.trim() || null,
       },
@@ -768,6 +780,7 @@ export class SchedulesService {
       targetSets: assigned.targetSets,
       targetRepsMin: assigned.targetRepsMin,
       targetRepsMax: assigned.targetRepsMax,
+      targetDurationSeconds: assigned.targetDurationSeconds ?? null,
       orderIndex: assigned.orderIndex,
       note: assigned.note,
       createdAt: assigned.createdAt.toISOString(),
@@ -781,6 +794,9 @@ export class SchedulesService {
         defaultSets: assigned.exercise.defaultSets,
         defaultRepsMin: assigned.exercise.defaultRepsMin,
         defaultRepsMax: assigned.exercise.defaultRepsMax,
+        trackingType: assigned.exercise.trackingType ?? 'REPS',
+        defaultDurationSeconds:
+          assigned.exercise.defaultDurationSeconds ?? null,
         orderIndex: assigned.exercise.orderIndex,
         isActive: assigned.exercise.isActive,
         createdAt: assigned.exercise.createdAt.toISOString(),
@@ -840,6 +856,10 @@ export class SchedulesService {
           targetSets: item.targetSets ?? exercise.defaultSets ?? 3,
           targetRepsMin: item.targetRepsMin ?? exercise.defaultRepsMin ?? 8,
           targetRepsMax: item.targetRepsMax ?? exercise.defaultRepsMax ?? 12,
+          targetDurationSeconds:
+            item.targetDurationSeconds ??
+            exercise.defaultDurationSeconds ??
+            null,
           orderIndex: item.orderIndex ?? currentMaxOrder,
           note: item.note?.trim() || null,
         },
@@ -915,6 +935,10 @@ export class SchedulesService {
           dto.targetRepsMin !== undefined ? dto.targetRepsMin : undefined,
         targetRepsMax:
           dto.targetRepsMax !== undefined ? dto.targetRepsMax : undefined,
+        targetDurationSeconds:
+          dto.targetDurationSeconds !== undefined
+            ? dto.targetDurationSeconds
+            : undefined,
         orderIndex: dto.orderIndex !== undefined ? dto.orderIndex : undefined,
         note: dto.note !== undefined ? dto.note : undefined,
       },
@@ -930,6 +954,7 @@ export class SchedulesService {
       targetSets: updated.targetSets,
       targetRepsMin: updated.targetRepsMin,
       targetRepsMax: updated.targetRepsMax,
+      targetDurationSeconds: updated.targetDurationSeconds ?? null,
       orderIndex: updated.orderIndex,
       note: updated.note,
       createdAt: updated.createdAt.toISOString(),
@@ -943,6 +968,8 @@ export class SchedulesService {
         defaultSets: updated.exercise.defaultSets,
         defaultRepsMin: updated.exercise.defaultRepsMin,
         defaultRepsMax: updated.exercise.defaultRepsMax,
+        trackingType: updated.exercise.trackingType ?? 'REPS',
+        defaultDurationSeconds: updated.exercise.defaultDurationSeconds ?? null,
         orderIndex: updated.exercise.orderIndex,
         isActive: updated.exercise.isActive,
         createdAt: updated.exercise.createdAt.toISOString(),

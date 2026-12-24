@@ -114,6 +114,8 @@ export type WorkoutSessionStatus = 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'SK
 
 export type SetType = 'WARMUP' | 'WORKING';
 
+export type ExerciseTrackingType = 'REPS' | 'TIME';
+
 export interface WorkoutScheduleDto {
   id: string;
   userId: string;
@@ -157,6 +159,7 @@ export interface WorkoutDayExerciseDto {
   targetSets?: number | null;
   targetRepsMin?: number | null;
   targetRepsMax?: number | null;
+  targetDurationSeconds?: number | null;
   orderIndex: number;
   note?: string | null;
   createdAt: string;
@@ -169,6 +172,7 @@ export interface TodayWorkoutDto {
   todayDateFormatted: string;
   today: WorkoutDayDto | null;
   upcoming: WorkoutDayDto | null;
+  availableWorkouts?: WorkoutDayDto[];
   scheduleId: string;
   scheduleName: string;
   completedToday?: WorkoutSessionDto | null;
@@ -179,6 +183,7 @@ export interface AssignExercisePayload {
   targetSets?: number;
   targetRepsMin?: number;
   targetRepsMax?: number;
+  targetDurationSeconds?: number | null;
   orderIndex?: number;
   note?: string;
 }
@@ -191,6 +196,7 @@ export interface UpdateAssignedExercisePayload {
   targetSets?: number;
   targetRepsMin?: number;
   targetRepsMax?: number;
+  targetDurationSeconds?: number | null;
   orderIndex?: number;
   note?: string | null;
 }
@@ -217,6 +223,8 @@ export interface ExerciseDto {
   defaultSets?: number | null;
   defaultRepsMin?: number | null;
   defaultRepsMax?: number | null;
+  trackingType?: ExerciseTrackingType;
+  defaultDurationSeconds?: number | null;
   orderIndex: number;
   isActive: boolean;
   isCustom?: boolean;
@@ -233,6 +241,8 @@ export interface CreateExercisePayload {
   defaultSets?: number;
   defaultRepsMin?: number;
   defaultRepsMax?: number;
+  trackingType?: ExerciseTrackingType;
+  defaultDurationSeconds?: number | null;
   orderIndex?: number;
   isActive?: boolean;
 }
@@ -245,6 +255,8 @@ export interface UpdateExercisePayload {
   defaultSets?: number | null;
   defaultRepsMin?: number | null;
   defaultRepsMax?: number | null;
+  trackingType?: ExerciseTrackingType;
+  defaultDurationSeconds?: number | null;
   orderIndex?: number;
   isActive?: boolean;
 }
@@ -300,6 +312,7 @@ export interface SetLogDto {
   type: SetType;
   setNumber: number;
   reps?: number | null;
+  durationSeconds?: number | null;
   weight?: number | null;
   rpe?: number | null;
   completed: boolean;
@@ -373,6 +386,7 @@ export interface CreateSetLogPayload {
   type?: SetType;
   setNumber?: number;
   reps?: number;
+  durationSeconds?: number;
   weight?: number;
   rpe?: number;
   completed?: boolean;
@@ -383,6 +397,7 @@ export interface UpdateSetLogPayload {
   type?: SetType;
   setNumber?: number;
   reps?: number | null;
+  durationSeconds?: number | null;
   weight?: number | null;
   rpe?: number | null;
   completed?: boolean;

@@ -191,6 +191,11 @@ export class ExercisesService {
         defaultSets: dto.defaultSets ?? 3,
         defaultRepsMin: dto.defaultRepsMin ?? 8,
         defaultRepsMax: dto.defaultRepsMax ?? 12,
+        trackingType: dto.trackingType ?? 'REPS',
+        defaultDurationSeconds:
+          dto.trackingType === 'TIME'
+            ? (dto.defaultDurationSeconds ?? 60)
+            : (dto.defaultDurationSeconds ?? null),
         orderIndex,
         isActive: dto.isActive !== undefined ? dto.isActive : true,
         isCustom: !isAdmin,
@@ -254,6 +259,12 @@ export class ExercisesService {
         }),
         ...(dto.defaultRepsMax !== undefined && {
           defaultRepsMax: dto.defaultRepsMax,
+        }),
+        ...(dto.trackingType !== undefined && {
+          trackingType: dto.trackingType,
+        }),
+        ...(dto.defaultDurationSeconds !== undefined && {
+          defaultDurationSeconds: dto.defaultDurationSeconds,
         }),
         ...(dto.orderIndex !== undefined && { orderIndex: dto.orderIndex }),
         ...(dto.isActive !== undefined && { isActive: dto.isActive }),
@@ -379,6 +390,8 @@ export class ExercisesService {
       defaultSets: exercise.defaultSets,
       defaultRepsMin: exercise.defaultRepsMin,
       defaultRepsMax: exercise.defaultRepsMax,
+      trackingType: exercise.trackingType ?? 'REPS',
+      defaultDurationSeconds: exercise.defaultDurationSeconds ?? null,
       orderIndex: exercise.orderIndex ?? 0,
       isActive: exercise.isActive,
       isCustom: Boolean(exercise.isCustom),

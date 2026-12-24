@@ -29,6 +29,11 @@ enum SetType {
   WORKING
 }
 
+enum ExerciseTrackingType {
+  REPS
+  TIME
+}
+
 // -----------------------------------------------------------------------------
 // USER & AUTH DOMAIN
 // -----------------------------------------------------------------------------
@@ -120,10 +125,11 @@ model WorkoutDayExercise {
   workoutDay    WorkoutDay @relation(fields: [workoutDayId], references: [id], onDelete: Cascade)
   exerciseId    String
   exercise      Exercise   @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
-  targetSets    Int?       @default(3)
-  targetRepsMin Int?       @default(8)
-  targetRepsMax Int?       @default(12)
-  orderIndex    Int        @default(0)
+  targetSets            Int?       @default(3)
+  targetRepsMin         Int?       @default(8)
+  targetRepsMax         Int?       @default(12)
+  targetDurationSeconds Int?
+  orderIndex            Int        @default(0)
   note          String?
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
@@ -141,10 +147,12 @@ model Exercise {
   category            String               // e.g., CHEST, BACK, LEGS, SHOULDERS, ARMS, CORE, CARDIO
   description         String?
   instructions        String?
-  defaultSets         Int?                 @default(3)
-  defaultRepsMin      Int?                 @default(8)
-  defaultRepsMax      Int?                 @default(12)
-  orderIndex          Int                  @default(0)
+  defaultSets            Int?                 @default(3)
+  defaultRepsMin         Int?                 @default(8)
+  defaultRepsMax         Int?                 @default(12)
+  trackingType           ExerciseTrackingType @default(REPS)
+  defaultDurationSeconds Int?
+  orderIndex             Int                  @default(0)
   isActive            Boolean              @default(true)
   isCustom            Boolean              @default(false)
   deletedAt           DateTime?
@@ -221,8 +229,9 @@ model SetLog {
   exerciseLog   ExerciseLog @relation(fields: [exerciseLogId], references: [id], onDelete: Cascade)
   type          SetType     @default(WORKING)
   setNumber     Int
-  reps          Int?
-  weight        Float?
+  reps            Int?
+  durationSeconds Int?
+  weight          Float?
   rpe           Float?      // Rate of Perceived Exertion (1-10)
   completed     Boolean     @default(true)
   note          String?

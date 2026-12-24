@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
-import { useActiveWorkout } from '@/context/active-workout-context';
 import { schedulesApi } from '@/lib/api-client';
 import {
   Button,
@@ -16,11 +15,13 @@ import {
   DeleteButton,
   ExpandableCard,
 } from '@/components/ui';
-import { DAY_NAMES } from '@/lib/constants';
+import { DAY_NAMES, formatDuration } from '@/lib/constants';
 import { AssignExerciseModal } from '@/components/workouts/assign-exercise-modal';
 import { EditAssignedExerciseModal } from '@/components/workouts/edit-assigned-exercise-modal';
 import { EditDayModal } from '@/components/workouts/edit-day-modal';
 import { ScheduleGroupModal } from '@/components/workouts/schedule-group-modal';
+import { SwitchWorkoutModal } from '@/components/workouts/switch-workout-modal';
+import { getTodayWorkoutOverride, setTodayWorkoutOverride } from '@/lib/today-workout-override';
 import {
   Dumbbell,
   Plus,
@@ -30,10 +31,11 @@ import {
   ChevronDown,
   ChevronUp,
   BedDouble,
-  Play,
   CheckCircle2,
   Loader2,
   Layers,
+  ArrowLeftRight,
+  RotateCcw,
 } from 'lucide-react';
 import type {
   WorkoutScheduleDto,
@@ -49,7 +51,6 @@ import type {
 export default function WorkoutsPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { activeSession, startWorkout } = useActiveWorkout();
 
   // State
   const [schedules, setSchedules] = useState<WorkoutScheduleDto[]>([]);
@@ -70,6 +71,8 @@ export default function WorkoutsPage() {
   } | null>(null);
   const [groupModalOpen, setGroupModalOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<WorkoutScheduleDto | null>(null);
+  const [switchTodayModalOpen, setSwitchTodayModalOpen] = useState(false);
+  const [todayOverrideId, setTodayOverrideId] = useState<string | null>(null);
 
   // Delete Confirmation
   const [deleteAssignedConfirm, setDeleteAssignedConfirm] = useState<{
@@ -91,6 +94,47 @@ export default function WorkoutsPage() {
     }
     return schedules.find(s => s.isActive) || schedules[0];
   }, [schedules, selectedScheduleId]);
+
+  const todayDayOfWeek = useMemo(() => new Date().getDay(), []);
+
+  const scheduledTodayDay = useMemo(() => {
+    if (!schedule?.days) return null;
+    return schedule.days.find(d => d.dayOfWeek === todayDayOfWeek) || null;
+  }, [schedule, todayDayOfWeek]);
+
+  const availableWorkoutsInSchedule = useMemo(() => {
+    return (schedule?.days || []).filter(d => !d.isRestDay);
+  }, [schedule]);
+
+  useEffect(() => {
+    if (schedule?.isActive) {
+      setTodayOverrideId(getTodayWorkoutOverride(schedule.id));
+    } else {
+      setTodayOverrideId(null);
+    }
+  }, [schedule?.id, schedule?.isActive]);
+
+  const effectiveTodayDay = useMemo(() => {
+    if (!schedule?.isActive) return null;
+    if (todayOverrideId) {
+      const match = availableWorkoutsInSchedule.find(d => d.id === todayOverrideId);
+      if (match) return match;
+    }
+    return scheduledTodayDay;
+  }, [schedule?.isActive, todayOverrideId, availableWorkoutsInSchedule, scheduledTodayDay]);
+
+  const isTodaySwitched = Boolean(
+    schedule?.isActive &&
+    effectiveTodayDay &&
+    scheduledTodayDay &&
+    effectiveTodayDay.id !== scheduledTodayDay.id,
+  );
+
+  const handleSelectTodayWorkout = (workoutDayId: string | null) => {
+    if (!schedule?.isActive) return;
+    setTodayOverrideId(workoutDayId);
+    setTodayWorkoutOverride(schedule.id, workoutDayId);
+  };
 
   // Auth Protection
   useEffect(() => {
@@ -333,79 +377,124 @@ export default function WorkoutsPage() {
             }))}
           />
 
-          {/* Selected Group Info & Set Active Bar */}
-          <div className="rounded-2xl bg-zinc-900 border border-zinc-800/90 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-950/70 border border-emerald-900/80 text-emerald-400 shrink-0 mt-0.5">
-                <Layers className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-sm sm:text-base font-semibold text-zinc-100 truncate">
-                    {schedule.name}
-                  </h2>
-                  {schedule.isActive ? (
-                    <Badge
-                      variant="outline"
-                      className="border-emerald-900/80 bg-emerald-950/60 text-emerald-400 text-[10px] font-medium gap-1 px-2 py-0.5"
-                    >
-                      <CheckCircle2 className="h-3 w-3" />
-                      Active
-                    </Badge>
-                  ) : (
-                    <Badge
-                      variant="outline"
-                      className="border-zinc-800 bg-zinc-950 text-zinc-500 text-[10px] font-normal px-2 py-0.5"
-                    >
-                      Inactive
-                    </Badge>
-                  )}
+          {/* Selected Group Card — Clean 2-Zone Layout */}
+          <div className="rounded-2xl bg-zinc-900 border border-zinc-800/90 overflow-hidden">
+            {/* Top Zone: Identity + Group Actions */}
+            <div className="p-3.5 sm:p-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-950/70 border border-emerald-900/80 text-emerald-400 shrink-0">
+                  <Layers className="h-4 w-4" />
                 </div>
-                <p className="text-[11px] text-zinc-400 mt-0.5 truncate">
-                  {schedule.description ? `${schedule.description} • ` : ''}
-                  {weeklyStats.workoutDays} workout {weeklyStats.workoutDays === 1 ? 'day' : 'days'}{' '}
-                  • {weeklyStats.totalExercises}{' '}
-                  {weeklyStats.totalExercises === 1 ? 'exercise' : 'exercises'}
-                </p>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm sm:text-base font-semibold text-zinc-100 truncate">
+                      {schedule.name}
+                    </h2>
+                    {schedule.isActive ? (
+                      <Badge
+                        variant="outline"
+                        className="border-emerald-900/80 bg-emerald-950/60 text-emerald-400 text-[10px] font-medium px-1.5 py-0 shrink-0"
+                      >
+                        Active
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className="border-zinc-800 bg-zinc-950 text-zinc-500 text-[10px] font-normal px-1.5 py-0 shrink-0"
+                      >
+                        Inactive
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-zinc-400 mt-0.5 truncate">
+                    {weeklyStats.workoutDays}d • {weeklyStats.totalExercises} exercises
+                    {schedule.description ? ` • ${schedule.description}` : ''}
+                  </p>
+                </div>
               </div>
-            </div>
 
-            <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-              {!schedule.isActive && (
-                <Button
-                  size="sm"
-                  disabled={activatingId === schedule.id}
-                  onClick={() => handleActivateGroup(schedule.id)}
-                  className="bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 text-xs h-8.5 px-3 rounded-xl gap-1.5 font-medium shadow-sm touch-manipulation active:scale-95"
-                >
-                  {activatingId === schedule.id ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                  )}
-                  <span>Set Active</span>
-                </Button>
-              )}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {!schedule.isActive && (
+                  <Button
+                    size="sm"
+                    disabled={activatingId === schedule.id}
+                    onClick={() => handleActivateGroup(schedule.id)}
+                    className="bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 text-xs h-8.5 px-3 rounded-xl gap-1.5 font-medium touch-manipulation active:scale-95"
+                  >
+                    {activatingId === schedule.id ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                    )}
+                    <span>Set Active</span>
+                  </Button>
+                )}
 
-              <EditButton
-                variant="outline"
-                size="md"
-                onClick={() => {
-                  setEditingGroup(schedule);
-                  setGroupModalOpen(true);
-                }}
-                title="Edit group name & description"
-              />
-
-              {schedules.length > 1 && (
-                <DeleteButton
+                <EditButton
                   variant="outline"
                   size="md"
-                  onClick={() => setDeleteGroupConfirm(schedule)}
-                  title="Delete group"
+                  onClick={() => {
+                    setEditingGroup(schedule);
+                    setGroupModalOpen(true);
+                  }}
+                  title="Edit group name & description"
                 />
-              )}
+
+                {schedules.length > 1 && (
+                  <DeleteButton
+                    variant="outline"
+                    size="md"
+                    onClick={() => setDeleteGroupConfirm(schedule)}
+                    title="Delete group"
+                  />
+                )}
+              </div>
             </div>
+
+            {/* Bottom Strip: Today's Active Workout & Quick Switch */}
+            {schedule.isActive && availableWorkoutsInSchedule.length > 1 && (
+              <div className="px-3.5 sm:px-4 py-2.5 border-t border-zinc-800/80 bg-zinc-950/60 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0 text-xs">
+                  <span
+                    className={`h-2 w-2 rounded-full shrink-0 ${
+                      isTodaySwitched ? 'bg-sky-400' : 'bg-emerald-400'
+                    }`}
+                  />
+                  <span className="text-zinc-500 shrink-0">Today:</span>
+                  <span
+                    className={`font-semibold truncate ${
+                      isTodaySwitched ? 'text-sky-300' : 'text-zinc-200'
+                    }`}
+                  >
+                    {effectiveTodayDay?.name || 'Rest Day'}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {isTodaySwitched && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTodayWorkout(null)}
+                      className="h-7 px-2 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                      title="Reset to originally scheduled workout"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>Reset</span>
+                    </button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setSwitchTodayModalOpen(true)}
+                    className="border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 hover:text-emerald-300 text-[11px] h-7 px-2.5 rounded-lg gap-1.5 font-medium touch-manipulation active:scale-95"
+                    title="Switch today's workout without changing your weekly schedule"
+                  >
+                    <ArrowLeftRight className="h-3 w-3 text-emerald-400" />
+                    <span>Switch</span>
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -420,12 +509,24 @@ export default function WorkoutsPage() {
           const isExpanded = !!expandedDays[day.id];
           const exerciseCount = day.exercises?.length || 0;
           const dayTitle = DAY_NAMES[day.dayOfWeek];
+          const isDoingToday = schedule.isActive && effectiveTodayDay?.id === day.id;
+          const isScheduledDay = schedule.isActive && scheduledTodayDay?.id === day.id;
+          const isSwitchedTarget = isDoingToday && isTodaySwitched;
+          const isSwitchedOrigin = isScheduledDay && isTodaySwitched;
 
           return (
             <div
               key={day.id}
               id={`day-card-${day.id}`}
-              className="rounded-2xl border transition-all duration-150 overflow-hidden bg-zinc-900 border-zinc-800/90 hover:border-zinc-700"
+              className={`rounded-2xl border transition-all duration-150 overflow-hidden ${
+                isSwitchedTarget
+                  ? 'bg-sky-950/15 border-sky-800/80'
+                  : isDoingToday
+                    ? 'bg-emerald-950/15 border-emerald-800/80'
+                    : isSwitchedOrigin
+                      ? 'bg-zinc-900/70 border-dashed border-zinc-700/90'
+                      : 'bg-zinc-900 border-zinc-800/90 hover:border-zinc-700'
+              }`}
             >
               {/* Day Header - Click to toggle expansion */}
               <div
@@ -434,7 +535,17 @@ export default function WorkoutsPage() {
               >
                 <div className="flex items-center gap-3 min-w-0">
                   {/* Day Badge / Indicator */}
-                  <div className="flex h-9 w-9 sm:h-10 sm:w-10 flex-col items-center justify-center rounded-xl border text-center shrink-0 bg-zinc-950 border-zinc-800 text-zinc-300 font-medium">
+                  <div
+                    className={`flex h-9 w-9 sm:h-10 sm:w-10 flex-col items-center justify-center rounded-xl border text-center shrink-0 font-medium ${
+                      isSwitchedTarget
+                        ? 'bg-sky-950/80 border-sky-700/80 text-sky-300'
+                        : isDoingToday
+                          ? 'bg-emerald-950/80 border-emerald-700/80 text-emerald-300'
+                          : isSwitchedOrigin
+                            ? 'bg-zinc-950 border-dashed border-zinc-700 text-zinc-500'
+                            : 'bg-zinc-950 border-zinc-800 text-zinc-300'
+                    }`}
+                  >
                     <span className="text-[11px] font-mono uppercase tracking-tight">
                       {dayTitle.slice(0, 3)}
                     </span>
@@ -442,8 +553,32 @@ export default function WorkoutsPage() {
 
                   {/* Deliverable Format: Day -> Routine Title -> Exercise count */}
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                      <span className="text-xs font-semibold text-zinc-400">{dayTitle}</span>
+                    <div className="flex items-center gap-1.5 sm:gap-2">
+                      <span
+                        className={`text-xs font-semibold ${
+                          isSwitchedTarget
+                            ? 'text-sky-300'
+                            : isDoingToday
+                              ? 'text-emerald-300'
+                              : 'text-zinc-400'
+                        }`}
+                      >
+                        {dayTitle}
+                      </span>
+                      {isSwitchedTarget && (
+                        <span
+                          title="Switched for today"
+                          className="inline-flex items-center text-sky-400 shrink-0"
+                        >
+                          <ArrowLeftRight className="h-3 w-3" />
+                        </span>
+                      )}
+                      {isDoingToday && !isTodaySwitched && (
+                        <span
+                          title="Today's workout"
+                          className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0"
+                        />
+                      )}
                       {day.isRestDay ? (
                         <Badge
                           variant="outline"
@@ -530,27 +665,15 @@ export default function WorkoutsPage() {
                         <span className="text-[10px] text-zinc-500 font-mono uppercase">
                           Exercises ({exerciseCount})
                         </span>
-                        <div className="flex items-center gap-1.5">
-                          {exerciseCount > 0 && (
-                            <Button
-                              size="sm"
-                              onClick={() => startWorkout({ workoutDayId: day.id, name: day.name })}
-                              className="bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 text-xs h-8 px-3 rounded-xl gap-1 font-medium shadow-sm touch-manipulation active:scale-95"
-                            >
-                              <Play className="h-3.5 w-3.5 fill-current" />
-                              <span>Start Workout</span>
-                            </Button>
-                          )}
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setAssignModalDay(day)}
-                            className="border-zinc-800 bg-zinc-950 hover:bg-zinc-900 text-zinc-300 hover:text-emerald-300 text-xs h-8 px-3 rounded-xl gap-1 touch-manipulation active:scale-95"
-                          >
-                            <Plus className="h-3.5 w-3.5 text-emerald-400" />
-                            <span>Add Exercise</span>
-                          </Button>
-                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setAssignModalDay(day)}
+                          className="border-zinc-800 bg-zinc-950 hover:bg-zinc-900 text-zinc-300 hover:text-emerald-300 text-xs h-8 px-3 rounded-xl gap-1 touch-manipulation active:scale-95"
+                        >
+                          <Plus className="h-3.5 w-3.5 text-emerald-400" />
+                          <span>Add Exercise</span>
+                        </Button>
                       </div>
 
                       {/* Exercise List Content */}
@@ -603,8 +726,15 @@ export default function WorkoutsPage() {
                               {/* Right: Target metrics and action buttons */}
                               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                                 <span className="text-[11px] font-mono text-emerald-400 font-medium bg-emerald-950/60 border border-emerald-900/80 px-2 py-0.5 rounded-md">
-                                  {item.targetSets || 3} sets × {item.targetRepsMin || 8}-
-                                  {item.targetRepsMax || 12}
+                                  {item.exercise?.trackingType === 'TIME'
+                                    ? `${item.targetSets || 3} sets × ${formatDuration(
+                                        item.targetDurationSeconds ??
+                                          item.exercise?.defaultDurationSeconds ??
+                                          60,
+                                      )}`
+                                    : `${item.targetSets || 3} sets × ${item.targetRepsMin || 8}-${
+                                        item.targetRepsMax || 12
+                                      }`}
                                 </span>
 
                                 {/* Move Up/Down Controls */}
@@ -699,6 +829,19 @@ export default function WorkoutsPage() {
           dayName={DAY_NAMES[editDayModalDay.dayOfWeek]}
           onClose={() => setEditDayModalDay(null)}
           onSave={handleSaveDay}
+        />
+      )}
+
+      {/* Switch Today's Workout Modal */}
+      {schedule?.isActive && (
+        <SwitchWorkoutModal
+          isOpen={switchTodayModalOpen}
+          onClose={() => setSwitchTodayModalOpen(false)}
+          availableWorkouts={availableWorkoutsInSchedule}
+          scheduledDayId={scheduledTodayDay?.id || null}
+          currentDayId={effectiveTodayDay?.id || null}
+          scheduleName={schedule.name}
+          onSelect={handleSelectTodayWorkout}
         />
       )}
 

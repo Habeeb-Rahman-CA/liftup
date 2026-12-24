@@ -253,6 +253,8 @@ export function ExerciseSessionCard({
     return { text: '-', hasData: false };
   };
 
+  const isTimeBased = log.exercise?.trackingType === 'TIME';
+
   // Warmup sets strictly appear at the top, followed by working sets
   const orderedSets = React.useMemo(() => {
     if (!log.setLogs) return [];
@@ -487,7 +489,7 @@ export function ExerciseSessionCard({
               <Calculator className="h-3 w-3" />
             </button>
           </div>
-          <div className="col-span-3 text-center">REPS</div>
+          <div className="col-span-3 text-center">{isTimeBased ? 'TIME (s)' : 'REPS'}</div>
           <div className="col-span-1 text-center">✓</div>
         </div>
 
@@ -609,41 +611,62 @@ export function ExerciseSessionCard({
                       </button>
                     </div>
 
-                    {/* Reps Input */}
+                    {/* Reps or Duration (Seconds) Input */}
                     <div className="col-span-3 relative flex items-center">
-                      <ControlledSetInput
-                        value={set.reps}
-                        onCommit={val => onUpdateSet(set.id, { reps: val })}
-                        parseFn={raw => (raw === '' ? null : parseInt(raw, 10))}
-                        inputMode="numeric"
-                        step="1"
-                        min="0"
-                        placeholder="0"
-                        className={`w-full h-9 text-center text-sm font-mono font-bold rounded-xl border focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-colors touch-manipulation ${
-                          set.completed
-                            ? 'bg-emerald-950/40 border-emerald-800 text-emerald-200'
-                            : isNextActive
-                              ? 'bg-zinc-900 border-emerald-600 text-zinc-100'
-                              : 'bg-zinc-900 border-zinc-800 text-zinc-100 focus:border-emerald-600'
-                        }`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setKeypadTarget({
-                            setId: set.id,
-                            field: 'reps',
-                            initialValue: set.reps ?? null,
-                            title: 'Enter Reps',
-                            allowDecimal: false,
-                            unit: 'reps',
-                          })
-                        }
-                        className="absolute right-1 text-zinc-500 hover:text-emerald-400 p-1 rounded transition-colors hidden sm:block"
-                        title="Touch Numpad Keypad"
-                      >
-                        <Hash className="h-3 w-3" />
-                      </button>
+                      {isTimeBased ? (
+                        <ControlledSetInput
+                          value={set.durationSeconds}
+                          onCommit={val => onUpdateSet(set.id, { durationSeconds: val })}
+                          parseFn={raw => (raw === '' ? null : parseInt(raw, 10))}
+                          inputMode="numeric"
+                          step="1"
+                          min="0"
+                          placeholder="60"
+                          className={`w-full h-9 text-center text-sm font-mono font-bold rounded-xl border focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-colors touch-manipulation ${
+                            set.completed
+                              ? 'bg-emerald-950/40 border-emerald-800 text-emerald-200'
+                              : isNextActive
+                                ? 'bg-zinc-900 border-emerald-600 text-zinc-100'
+                                : 'bg-zinc-900 border-zinc-800 text-zinc-100 focus:border-emerald-600'
+                          }`}
+                        />
+                      ) : (
+                        <>
+                          <ControlledSetInput
+                            value={set.reps}
+                            onCommit={val => onUpdateSet(set.id, { reps: val })}
+                            parseFn={raw => (raw === '' ? null : parseInt(raw, 10))}
+                            inputMode="numeric"
+                            step="1"
+                            min="0"
+                            placeholder="0"
+                            className={`w-full h-9 text-center text-sm font-mono font-bold rounded-xl border focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-colors touch-manipulation ${
+                              set.completed
+                                ? 'bg-emerald-950/40 border-emerald-800 text-emerald-200'
+                                : isNextActive
+                                  ? 'bg-zinc-900 border-emerald-600 text-zinc-100'
+                                  : 'bg-zinc-900 border-zinc-800 text-zinc-100 focus:border-emerald-600'
+                            }`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setKeypadTarget({
+                                setId: set.id,
+                                field: 'reps',
+                                initialValue: set.reps ?? null,
+                                title: 'Enter Reps',
+                                allowDecimal: false,
+                                unit: 'reps',
+                              })
+                            }
+                            className="absolute right-1 text-zinc-500 hover:text-emerald-400 p-1 rounded transition-colors hidden sm:block"
+                            title="Touch Numpad Keypad"
+                          >
+                            <Hash className="h-3 w-3" />
+                          </button>
+                        </>
+                      )}
                     </div>
 
                     {/* Completion Checkmark Action */}
