@@ -13,6 +13,8 @@ import type {
   UpdateSetLogPayload,
   PreviousExercisePerformanceDto,
   ExerciseHistoryItemDto,
+  CalendarMonthResponseDto,
+  UpsertCalendarEntryPayload,
 } from '@liftup/types';
 import { offlineDB } from '../offline-db';
 import { requestJson } from './client';
@@ -157,5 +159,35 @@ export const sessionsApi = {
     return requestJson(`/api/v1/sessions/sets/${setId}`, 'Failed to remove set', {
       method: 'DELETE',
     });
+  },
+
+  getCalendarMonth(year: number, month: number): Promise<CalendarMonthResponseDto> {
+    return requestJson(
+      `/api/v1/sessions/calendar?year=${year}&month=${month}`,
+      'Failed to load workout calendar',
+      { cache: 'no-store' },
+    );
+  },
+
+  upsertCalendarEntry(
+    date: string,
+    payload: UpsertCalendarEntryPayload,
+  ): Promise<WorkoutSessionDto> {
+    return requestJson(
+      `/api/v1/sessions/calendar/${date}`,
+      'Failed to save calendar workout entry',
+      {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  deleteCalendarEntry(date: string): Promise<{ success: boolean; message: string }> {
+    return requestJson(
+      `/api/v1/sessions/calendar/${date}`,
+      'Failed to delete calendar workout entry',
+      { method: 'DELETE' },
+    );
   },
 };

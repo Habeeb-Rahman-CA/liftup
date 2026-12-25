@@ -20,8 +20,10 @@ enum WorkoutSessionStatus {
   PLANNED
   IN_PROGRESS
   COMPLETED
+  PARTIALLY_COMPLETED
   SKIPPED
   REST
+  NOT_WORKED_OUT
 }
 
 enum SetType {
@@ -185,6 +187,7 @@ model WorkoutSession {
   status          WorkoutSessionStatus @default(PLANNED)
   skipReason      String?
   note            String?
+  calendarDate    String?              // Optional explicit "YYYY-MM-DD" for calendar/backfilled entries
   startedAt       DateTime?            @default(now())
   endedAt         DateTime?
   durationMinutes Int?
@@ -193,6 +196,7 @@ model WorkoutSession {
   updatedAt       DateTime             @updatedAt
 
   @@index([userId])
+  @@index([userId, calendarDate])
   @@index([workoutDayId])
   @@index([status])
   @@index([startedAt])

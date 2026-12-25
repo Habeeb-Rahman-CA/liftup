@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Patch,
   Delete,
   Body,
@@ -27,6 +28,7 @@ import { UpdateSetLogDto } from './dto/update-set-log.dto.js';
 import { SkipSessionDto } from './dto/skip-session.dto.js';
 import { LogRestDto } from './dto/log-rest.dto.js';
 import { QueryHistoryDto } from './dto/query-history.dto.js';
+import { UpsertCalendarEntryDto } from './dto/upsert-calendar-entry.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import type {
@@ -35,6 +37,7 @@ import type {
   PreviousExercisePerformanceDto,
   ExerciseHistoryItemDto,
   WorkoutHistoryResponseDto,
+  CalendarMonthResponseDto,
 } from '@liftup/types';
 
 @ApiTags('Workout Sessions')
@@ -137,6 +140,52 @@ export class SessionsController {
     @Param('exerciseId') exerciseId: string,
   ): Promise<ExerciseHistoryItemDto[]> {
     return this.sessionsService.getExerciseHistory(userId, exerciseId);
+  }
+
+  @Get('calendar')
+  @ApiOperation({
+    summary: 'Get monthly workout calendar with daily statuses and details',
+  })
+  async getCalendarMonth(
+    @CurrentUser('id') userId: string,
+    @CurrentUser('timezone') timezone: string | null,
+    @Query('year') yearStr?: string,
+    @Query('month') monthStr?: string,
+  ): Promise<CalendarMonthResponseDto> {
+    const now = new Date();
+    const year = yearStr ? Number.parseInt(yearStr, 10) : now.getFullYear();
+    const month = monthStr ? Number.parseInt(monthStr, 10) : now.getMonth() + 1;
+    return this.sessionsService.getCalendarMonth(userId, year, month, timezone);
+  }
+
+  @Put('calendar/:date')
+  @ApiOperation({
+    summary: 'Add or update a workout calendar entry for any date (YYYY-MM-DD)',
+  })
+  async upsertCalendarEntry(
+    @CurrentUser('id') userId: string,
+    @CurrentUser('timezone') timezone: string | null,
+    @Param('date') date: string,
+    @Body() dto: UpsertCalendarEntryDto,
+  ): Promise<WorkoutSessionDto> {
+    return this.sessionsService.upsertCalendarEntry(
+      userId,
+      date,
+      dto,
+      timezone,
+    );
+  }
+
+  @Delete('calendar/:date')
+  @ApiOperation({
+    summary: 'Delete a recorded workout calendar entry for a date (YYYY-MM-DD)',
+  })
+  async deleteCalendarEntry(
+    @CurrentUser('id') userId: string,
+    @CurrentUser('timezone') timezone: string | null,
+    @Param('date') date: string,
+  ): Promise<{ success: boolean; message: string }> {
+    return this.sessionsService.deleteCalendarEntry(userId, date, timezone);
   }
 
   @Get(':id')

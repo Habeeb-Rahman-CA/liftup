@@ -13,6 +13,7 @@ import {
   TrendingUp,
   UtensilsCrossed,
   Layers,
+  CalendarDays,
 } from 'lucide-react';
 import { UserProfileMenu } from './user-profile-menu';
 
@@ -119,6 +120,25 @@ export const Navbar: React.FC = () => {
               <TrendingUp className="h-3.5 w-3.5 mr-1.5" />
               Progress
             </Button>
+          </Link>
+
+          {/* Calendar Icon Button (Visible on Mobile & Desktop Topbar) */}
+          <Link
+            href="/calendar"
+            className="flex items-center"
+            title="Workout Calendar"
+            aria-label="Workout calendar"
+          >
+            <button
+              type="button"
+              className={`h-8 w-8 sm:h-8.5 sm:w-8.5 rounded-full flex items-center justify-center transition-all border select-none ${
+                pathname.startsWith('/calendar')
+                  ? 'bg-emerald-950 border-emerald-700 text-emerald-300 shadow-inner'
+                  : 'bg-zinc-900/90 border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-850 hover:border-zinc-700'
+              }`}
+            >
+              <CalendarDays className="h-4 w-4" />
+            </button>
           </Link>
 
           {/* History Icon Button (On Left of User Profile in Topbar) */}

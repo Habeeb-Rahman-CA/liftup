@@ -110,7 +110,17 @@ export interface UpdateNotificationPreferencePayload {
 // -----------------------------------------------------------------------------
 // WORKOUT DOMAIN ENUMS & TYPES
 // -----------------------------------------------------------------------------
-export type WorkoutSessionStatus = 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'SKIPPED' | 'REST';
+export type WorkoutSessionStatus =
+  | 'PLANNED'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'PARTIALLY_COMPLETED'
+  | 'SKIPPED'
+  | 'REST'
+  | 'NOT_WORKED_OUT';
+
+export type CalendarDayStatus =
+  'COMPLETED' | 'PARTIALLY_COMPLETED' | 'SKIPPED' | 'REST' | 'NOT_WORKED_OUT';
 
 export type SetType = 'WARMUP' | 'WORKING';
 
@@ -286,6 +296,7 @@ export interface WorkoutSessionDto {
   status: WorkoutSessionStatus;
   skipReason?: string | null;
   note?: string | null;
+  calendarDate?: string | null;
   startedAt?: string | null;
   endedAt?: string | null;
   durationMinutes?: number | null;
@@ -374,6 +385,80 @@ export interface WorkoutHistorySummaryDto {
 
 export interface WorkoutHistoryResponseDto extends PaginatedResult<WorkoutSessionDto> {
   summary: WorkoutHistorySummaryDto;
+}
+
+// -----------------------------------------------------------------------------
+// WORKOUT CALENDAR DOMAIN TYPES
+// -----------------------------------------------------------------------------
+export interface CalendarExerciseEntryPayload {
+  exerciseId: string;
+  completed: boolean;
+  sets?: number;
+  reps?: number | null;
+  durationSeconds?: number | null;
+  weight?: number | null;
+  note?: string | null;
+}
+
+export interface UpsertCalendarEntryPayload {
+  status: CalendarDayStatus;
+  workoutDayId?: string | null;
+  name?: string | null;
+  skipReason?: string | null;
+  note?: string | null;
+  durationMinutes?: number | null;
+  exercises?: CalendarExerciseEntryPayload[];
+}
+
+export interface CalendarScheduledDayDto {
+  id: string;
+  name: string;
+  isRestDay: boolean;
+  scheduleId: string;
+  scheduleName: string;
+  exercises: {
+    exerciseId: string;
+    name: string;
+    category: string;
+    trackingType?: ExerciseTrackingType;
+    targetSets?: number | null;
+    targetRepsMin?: number | null;
+    targetRepsMax?: number | null;
+    targetDurationSeconds?: number | null;
+  }[];
+}
+
+export interface CalendarExerciseStatusDto {
+  exerciseId: string;
+  name: string;
+  category: string;
+  trackingType?: ExerciseTrackingType;
+  setsCompleted: number;
+  totalSets: number;
+  note?: string | null;
+}
+
+export interface CalendarDayEntryDto {
+  date: string; // "YYYY-MM-DD"
+  dayOfWeek: number;
+  status: CalendarDayStatus | null;
+  scheduledDay: CalendarScheduledDayDto | null;
+  session: WorkoutSessionDto | null;
+  completedExercises: CalendarExerciseStatusDto[];
+  skippedExercises: CalendarExerciseStatusDto[];
+}
+
+export interface CalendarMonthResponseDto {
+  year: number;
+  month: number; // 1-12
+  days: Record<string, CalendarDayEntryDto>;
+  summary: {
+    workedOut: number;
+    partiallyCompleted: number;
+    skipped: number;
+    restDay: number;
+    notWorkedOut: number;
+  };
 }
 
 export interface AddExerciseToSessionPayload {

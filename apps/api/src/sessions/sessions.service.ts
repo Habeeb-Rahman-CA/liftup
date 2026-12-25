@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StartSessionDto } from './dto/start-session.dto.js';
 import { UpdateSessionDto } from './dto/update-session.dto.js';
@@ -9,6 +13,7 @@ import { UpdateSetLogDto } from './dto/update-set-log.dto.js';
 import { SkipSessionDto } from './dto/skip-session.dto.js';
 import { LogRestDto } from './dto/log-rest.dto.js';
 import { QueryHistoryDto } from './dto/query-history.dto.js';
+import { UpsertCalendarEntryDto } from './dto/upsert-calendar-entry.dto.js';
 import { WorkoutSessionStatus, SetType } from '@prisma/client';
 import type {
   WorkoutSessionDto,
@@ -17,6 +22,11 @@ import type {
   PreviousExercisePerformanceDto,
   ExerciseHistoryItemDto,
   WorkoutHistoryResponseDto,
+  CalendarMonthResponseDto,
+  CalendarDayEntryDto,
+  CalendarDayStatus,
+  CalendarExerciseStatusDto,
+  CalendarScheduledDayDto,
 } from '@liftup/types';
 
 @Injectable()
@@ -1016,6 +1026,7 @@ export class SessionsService {
       status: raw.status as any,
       skipReason: raw.skipReason || null,
       note: raw.note || null,
+      calendarDate: raw.calendarDate || null,
       startedAt: raw.startedAt ? new Date(raw.startedAt).toISOString() : null,
       endedAt: raw.endedAt ? new Date(raw.endedAt).toISOString() : null,
       durationMinutes: raw.durationMinutes ?? null,
@@ -1085,4 +1096,469 @@ export class SessionsService {
       updatedAt: new Date(raw.updatedAt).toISOString(),
     };
   };
+
+  // ===========================================================================
+  // WORKOUT CALENDAR & HISTORICAL ACTIVITY TRACKING
+  // ===========================================================================
+
+  private formatDateInTimezone(date: Date, timezone?: string | null): string {
+    try {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: timezone || 'UTC',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(date);
+    } catch {
+      return date.toISOString().slice(0, 10);
+    }
+  }
+
+  private getSessionDateKey(session: any, timezone?: string | null): string {
+    if (
+      session.calendarDate &&
+      /^\d{4}-\d{2}-\d{2}$/.test(session.calendarDate)
+    ) {
+      return session.calendarDate;
+    }
+    const refDate = session.endedAt || session.startedAt || session.createdAt;
+    return this.formatDateInTimezone(new Date(refDate), timezone);
+  }
+
+  async getCalendarMonth(
+    userId: string,
+    year: number,
+    month: number,
+    timezone?: string | null,
+  ): Promise<CalendarMonthResponseDto> {
+    if (
+      Number.isNaN(year) ||
+      Number.isNaN(month) ||
+      year < 2000 ||
+      year > 2100 ||
+      month < 1 ||
+      month > 12
+    ) {
+      throw new BadRequestException('Invalid year or month');
+    }
+
+    const monthPrefix = `${year}-${String(month).padStart(2, '0')}`;
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+    // +/- 1 day buffer to cover all user timezones cleanly
+    const rangeStart = new Date(Date.UTC(year, month - 1, 0, 0, 0, 0));
+    const rangeEnd = new Date(Date.UTC(year, month, 2, 23, 59, 59));
+
+    const [activeSchedule, rawSessions] = await Promise.all([
+      this.prisma.workoutSchedule.findFirst({
+        where: { userId, isActive: true, deletedAt: null },
+        include: {
+          days: {
+            include: {
+              exercises: {
+                orderBy: { orderIndex: 'asc' },
+                include: { exercise: true },
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.workoutSession.findMany({
+        where: {
+          userId,
+          status: { not: WorkoutSessionStatus.IN_PROGRESS },
+          OR: [
+            { calendarDate: { startsWith: `${monthPrefix}-` } },
+            { startedAt: { gte: rangeStart, lte: rangeEnd } },
+            { endedAt: { gte: rangeStart, lte: rangeEnd } },
+          ],
+        },
+        orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+        include: {
+          workoutDay: {
+            include: {
+              schedule: true,
+              exercises: {
+                orderBy: { orderIndex: 'asc' },
+                include: { exercise: true },
+              },
+            },
+          },
+          exerciseLogs: {
+            orderBy: { order: 'asc' },
+            include: {
+              exercise: true,
+              setLogs: { orderBy: { setNumber: 'asc' } },
+            },
+          },
+        },
+      }),
+    ]);
+
+    // Map most recent session per calendar date (YYYY-MM-DD)
+    const sessionByDate = new Map<string, any>();
+    for (const s of rawSessions) {
+      const key = this.getSessionDateKey(s, timezone);
+      if (key.startsWith(`${monthPrefix}-`) && !sessionByDate.has(key)) {
+        sessionByDate.set(key, s);
+      }
+    }
+
+    const days: Record<string, CalendarDayEntryDto> = {};
+    const summary = {
+      workedOut: 0,
+      partiallyCompleted: 0,
+      skipped: 0,
+      restDay: 0,
+      notWorkedOut: 0,
+    };
+
+    for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+      const dateKey = `${monthPrefix}-${String(dayNum).padStart(2, '0')}`;
+      const dayOfWeek = new Date(Date.UTC(year, month - 1, dayNum)).getUTCDay();
+
+      const matchedScheduledDay =
+        activeSchedule?.days.find((d) => d.dayOfWeek === dayOfWeek) || null;
+
+      const scheduledDay: CalendarScheduledDayDto | null =
+        matchedScheduledDay && activeSchedule
+          ? {
+              id: matchedScheduledDay.id,
+              name: matchedScheduledDay.name,
+              isRestDay: matchedScheduledDay.isRestDay,
+              scheduleId: activeSchedule.id,
+              scheduleName: activeSchedule.name,
+              exercises: matchedScheduledDay.exercises.map((e) => ({
+                exerciseId: e.exerciseId,
+                name: e.exercise.name,
+                category: e.exercise.category,
+                trackingType: (e.exercise.trackingType ?? 'REPS') as any,
+                targetSets: e.targetSets,
+                targetRepsMin: e.targetRepsMin,
+                targetRepsMax: e.targetRepsMax,
+                targetDurationSeconds: e.targetDurationSeconds ?? null,
+              })),
+            }
+          : null;
+
+      const rawSession = sessionByDate.get(dateKey) || null;
+      const completedExercises: CalendarExerciseStatusDto[] = [];
+      const skippedExercises: CalendarExerciseStatusDto[] = [];
+      let status: CalendarDayStatus | null = null;
+
+      if (rawSession) {
+        const loggedIds = new Set<string>();
+        for (const log of rawSession.exerciseLogs || []) {
+          loggedIds.add(log.exerciseId);
+          const totalSets = log.setLogs?.length || 0;
+          const setsCompleted =
+            log.setLogs?.filter((st: any) => st.completed).length || 0;
+          const item: CalendarExerciseStatusDto = {
+            exerciseId: log.exerciseId,
+            name: log.exercise?.name || 'Exercise',
+            category: log.exercise?.category || 'OTHER',
+            trackingType: (log.exercise?.trackingType ?? 'REPS') as any,
+            setsCompleted,
+            totalSets,
+            note: log.note || null,
+          };
+
+          if (setsCompleted > 0) {
+            completedExercises.push(item);
+          } else {
+            skippedExercises.push(item);
+          }
+        }
+
+        // For automatic (non-calendar-edited) sessions, compare against the linked workout day
+        // to surface any planned exercises that were skipped.
+        if (
+          !rawSession.calendarDate &&
+          (rawSession.status === 'COMPLETED' ||
+            rawSession.status === 'PARTIALLY_COMPLETED')
+        ) {
+          const referenceDay = rawSession.workoutDay || matchedScheduledDay;
+          if (referenceDay && !referenceDay.isRestDay) {
+            for (const planned of referenceDay.exercises || []) {
+              if (!loggedIds.has(planned.exerciseId)) {
+                skippedExercises.push({
+                  exerciseId: planned.exerciseId,
+                  name: planned.exercise?.name || 'Exercise',
+                  category: planned.exercise?.category || 'OTHER',
+                  trackingType: (planned.exercise?.trackingType ??
+                    'REPS') as any,
+                  setsCompleted: 0,
+                  totalSets: planned.targetSets ?? 3,
+                  note: null,
+                });
+              }
+            }
+          }
+        }
+
+        const rawStatus = rawSession.status as CalendarDayStatus;
+        if (
+          !rawSession.calendarDate &&
+          rawStatus === 'COMPLETED' &&
+          completedExercises.length > 0 &&
+          skippedExercises.length > 0
+        ) {
+          status = 'PARTIALLY_COMPLETED';
+        } else if (
+          rawStatus === 'COMPLETED' ||
+          rawStatus === 'PARTIALLY_COMPLETED' ||
+          rawStatus === 'SKIPPED' ||
+          rawStatus === 'REST' ||
+          rawStatus === 'NOT_WORKED_OUT'
+        ) {
+          status = rawStatus;
+        }
+
+        if (status === 'COMPLETED') summary.workedOut++;
+        else if (status === 'PARTIALLY_COMPLETED') summary.partiallyCompleted++;
+        else if (status === 'SKIPPED') summary.skipped++;
+        else if (status === 'REST') summary.restDay++;
+        else if (status === 'NOT_WORKED_OUT') summary.notWorkedOut++;
+      }
+
+      days[dateKey] = {
+        date: dateKey,
+        dayOfWeek,
+        status,
+        scheduledDay,
+        session: rawSession ? this.formatSession(rawSession) : null,
+        completedExercises,
+        skippedExercises,
+      };
+    }
+
+    return {
+      year,
+      month,
+      days,
+      summary,
+    };
+  }
+
+  private async findExistingSessionForDate(
+    userId: string,
+    date: string,
+    timezone?: string | null,
+  ) {
+    const exact = await this.prisma.workoutSession.findFirst({
+      where: {
+        userId,
+        calendarDate: date,
+        status: { not: WorkoutSessionStatus.IN_PROGRESS },
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+    if (exact) return exact;
+
+    const anchor = new Date(`${date}T12:00:00.000Z`);
+    const start = new Date(anchor.getTime() - 36 * 60 * 60 * 1000);
+    const end = new Date(anchor.getTime() + 36 * 60 * 60 * 1000);
+
+    const candidates = await this.prisma.workoutSession.findMany({
+      where: {
+        userId,
+        status: { not: WorkoutSessionStatus.IN_PROGRESS },
+        OR: [
+          { startedAt: { gte: start, lte: end } },
+          { endedAt: { gte: start, lte: end } },
+        ],
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+
+    return (
+      candidates.find((s) => this.getSessionDateKey(s, timezone) === date) ||
+      null
+    );
+  }
+
+  private parseValidCalendarDate(date: string): Date {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      throw new BadRequestException('Date must be in YYYY-MM-DD format');
+    }
+    const anchorDate = new Date(`${date}T12:00:00.000Z`);
+    if (
+      Number.isNaN(anchorDate.getTime()) ||
+      anchorDate.toISOString().slice(0, 10) !== date
+    ) {
+      throw new BadRequestException('Invalid calendar date');
+    }
+    return anchorDate;
+  }
+
+  async upsertCalendarEntry(
+    userId: string,
+    date: string,
+    dto: UpsertCalendarEntryDto,
+    timezone?: string | null,
+  ): Promise<WorkoutSessionDto> {
+    const anchorDate = this.parseValidCalendarDate(date);
+
+    let resolvedWorkoutDayName: string | null = null;
+    if (dto.workoutDayId) {
+      const day = await this.prisma.workoutDay.findFirst({
+        where: { id: dto.workoutDayId, schedule: { userId } },
+      });
+      if (!day) {
+        throw new NotFoundException('Selected workout day not found');
+      }
+      resolvedWorkoutDayName = day.name;
+    }
+
+    // Validate submitted exercise IDs exist to prevent raw FK errors
+    let validExerciseIds: Set<string> | null = null;
+    if (dto.exercises && dto.exercises.length > 0) {
+      const requestedIds = [...new Set(dto.exercises.map((e) => e.exerciseId))];
+      const found = await this.prisma.exercise.findMany({
+        where: { id: { in: requestedIds } },
+        select: { id: true },
+      });
+      validExerciseIds = new Set(found.map((e) => e.id));
+    }
+
+    const existing = await this.findExistingSessionForDate(
+      userId,
+      date,
+      timezone,
+    );
+
+    const statusLabelFallback =
+      dto.status === 'REST'
+        ? 'Rest Day'
+        : dto.status === 'SKIPPED'
+          ? 'Skipped Workout'
+          : dto.status === 'NOT_WORKED_OUT'
+            ? 'Not Worked Out'
+            : 'Workout Session';
+
+    const sessionName =
+      dto.name?.trim() || resolvedWorkoutDayName || statusLabelFallback;
+
+    const saved = await this.prisma.$transaction(async (tx) => {
+      let sessionId: string;
+
+      if (existing) {
+        await tx.workoutSession.update({
+          where: { id: existing.id },
+          data: {
+            calendarDate: date,
+            status: dto.status as WorkoutSessionStatus,
+            workoutDayId:
+              dto.workoutDayId !== undefined
+                ? dto.workoutDayId || null
+                : existing.workoutDayId,
+            name: sessionName,
+            skipReason:
+              dto.status === 'SKIPPED' ? dto.skipReason?.trim() || null : null,
+            note: dto.note?.trim() || null,
+            durationMinutes:
+              dto.durationMinutes !== undefined
+                ? dto.durationMinutes
+                : existing.durationMinutes,
+            endedAt: existing.endedAt || anchorDate,
+          },
+        });
+        sessionId = existing.id;
+      } else {
+        const created = await tx.workoutSession.create({
+          data: {
+            userId,
+            calendarDate: date,
+            status: dto.status as WorkoutSessionStatus,
+            workoutDayId: dto.workoutDayId || null,
+            name: sessionName,
+            skipReason:
+              dto.status === 'SKIPPED' ? dto.skipReason?.trim() || null : null,
+            note: dto.note?.trim() || null,
+            durationMinutes: dto.durationMinutes ?? null,
+            startedAt: anchorDate,
+            endedAt: anchorDate,
+          },
+        });
+        sessionId = created.id;
+      }
+
+      if (dto.exercises !== undefined) {
+        await tx.exerciseLog.deleteMany({
+          where: { workoutSessionId: sessionId },
+        });
+
+        const exercisesToInsert = validExerciseIds
+          ? dto.exercises.filter((ex) => validExerciseIds!.has(ex.exerciseId))
+          : dto.exercises;
+
+        for (let idx = 0; idx < exercisesToInsert.length; idx++) {
+          const ex = exercisesToInsert[idx];
+          const setCount = Math.max(1, ex.sets ?? 3);
+          const setsData = Array.from({ length: setCount }, (_, sIdx) => ({
+            type: SetType.WORKING,
+            setNumber: sIdx + 1,
+            reps: ex.reps ?? null,
+            durationSeconds: ex.durationSeconds ?? null,
+            weight: ex.weight ?? null,
+            completed: ex.completed,
+          }));
+
+          await tx.exerciseLog.create({
+            data: {
+              workoutSessionId: sessionId,
+              exerciseId: ex.exerciseId,
+              order: idx + 1,
+              note: ex.note?.trim() || null,
+              setLogs: {
+                create: setsData,
+              },
+            },
+          });
+        }
+      }
+
+      return tx.workoutSession.findUniqueOrThrow({
+        where: { id: sessionId },
+        include: {
+          exerciseLogs: {
+            orderBy: { order: 'asc' },
+            include: {
+              exercise: true,
+              setLogs: { orderBy: { setNumber: 'asc' } },
+            },
+          },
+        },
+      });
+    });
+
+    return this.formatSession(saved);
+  }
+
+  async deleteCalendarEntry(
+    userId: string,
+    date: string,
+    timezone?: string | null,
+  ): Promise<{ success: boolean; message: string }> {
+    this.parseValidCalendarDate(date);
+
+    const existing = await this.findExistingSessionForDate(
+      userId,
+      date,
+      timezone,
+    );
+
+    if (!existing) {
+      throw new NotFoundException(`No workout entry found for ${date}`);
+    }
+
+    await this.prisma.workoutSession.delete({
+      where: { id: existing.id },
+    });
+
+    return {
+      success: true,
+      message: `Workout entry for ${date} deleted`,
+    };
+  }
 }

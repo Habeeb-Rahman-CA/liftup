@@ -1,11 +1,11 @@
 {
-  "version": "1.4.1",
-  "releasedAt": "2026-12-24",
-  "title": "Flexible Workout Switching & Time-Based Exercises",
+  "version": "1.5.0",
+  "releasedAt": "2026-12-25",
+  "title": "Workout Calendar & Activity Tracking",
   "notes": [
-    "Switch today's workout group in Workout Schedule without changing your weekly routine",
-    "Added Time tracking mode (minutes & seconds) for cardio, planks, runs, and holds alongside Reps",
-    "Refined Workout Schedule group and day cards with cleaner active/switched state indicators",
-    "Updated custom exercise indicator to a minimal user icon"
+    "Added a mobile-first Workout Calendar page with swipeable monthly navigation and quick topbar access",
+    "Track daily workout statuses at a glance: Done, Partial, Skipped, Rest, and Missed",
+    "Tap any past or current date to add, edit, or delete workout entries without changing your weekly schedule",
+    "Added monthly Consistency percentage and Best Streak overview below the calendar"
   ]
 }
