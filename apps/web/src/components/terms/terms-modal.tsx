@@ -25,23 +25,20 @@ export function TermsModal({ isOpen, onClose, onAccept }: TermsModalProps) {
       isOpen={isOpen}
       onClose={onClose}
       maxWidth="lg"
-      title="Terms of Service & Health Waiver"
-      subtitle="Official Legal Documentation • Version 1.0"
+      title="Terms of Service & Health Disclaimer"
+      subtitle="Version 1.0"
       icon={<FileText className="h-4 w-4" />}
     >
-      {/* Scrollable Content (All Legal Documentation Included) */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 text-xs text-zinc-300 leading-relaxed">
         {/* Section 1 */}
         <div className="space-y-1.5 rounded-xl bg-zinc-900/70 border border-zinc-800/80 p-3.5">
           <div className="flex items-center gap-1.5 text-emerald-400 font-semibold text-xs">
             <Scale className="h-3.5 w-3.5 shrink-0" />
-            <h3>1. Agreement & Acceptance of Terms</h3>
+            <h3>1. Agreement to Terms</h3>
           </div>
           <p className="text-zinc-400 text-[11px]">
-            By creating an account, accessing, or using the LiftUp platform (&quot;Service&quot;),
-            you enter into a legally binding agreement to comply with and be bound by these Terms of
-            Service. If you disagree with any portion of these provisions, you must not register or
-            use this platform.
+            By creating an account or using LiftUp, you agree to these Terms of Service. If you do
+            not agree with them, please do not register or use the app.
           </p>
         </div>
 
@@ -49,23 +46,21 @@ export function TermsModal({ isOpen, onClose, onAccept }: TermsModalProps) {
         <div className="space-y-2 rounded-xl bg-zinc-900/70 border border-zinc-800/80 p-3.5">
           <div className="flex items-center gap-1.5 text-emerald-400 font-semibold text-xs">
             <HeartPulse className="h-3.5 w-3.5 shrink-0" />
-            <h3>2. Physical Health & Medical Disclaimer</h3>
+            <h3>2. Health & Exercise Disclaimer</h3>
           </div>
           <p className="text-zinc-400 text-[11px]">
-            LiftUp is purely an electronic tool designed for tracking strength training sets,
-            volume, and progressive overload. LiftUp does not provide medical advice, diagnosis,
-            certified physical therapy, or personal fitness coaching.
+            LiftUp is a workout log for tracking routines, sets, and progress. It does not offer
+            medical advice, physical therapy, or personal coaching.
           </p>
           <ul className="text-zinc-400 text-[11px] list-disc list-inside space-y-1 pl-1">
             <li>
-              <strong className="text-zinc-300">Physician Consultation:</strong> Consult a qualified
-              medical practitioner before undertaking any high-intensity weightlifting or resistance
-              regimen.
+              <strong className="text-zinc-300">Check with a doctor:</strong> Talk to a qualified
+              doctor before starting heavy lifting or high-intensity training.
             </li>
             <li>
-              <strong className="text-zinc-300">Emergency Stop:</strong> If you experience chest
-              tightness, irregular heartbeat, shortness of breath, dizziness, or sharp pain during
-              exercise, halt activity immediately and seek medical attention.
+              <strong className="text-zinc-300">Stop if something feels wrong:</strong> Stop
+              exercising right away and get medical help if you feel chest tightness, dizziness,
+              shortness of breath, or sharp pain.
             </li>
           </ul>
         </div>
@@ -74,16 +69,15 @@ export function TermsModal({ isOpen, onClose, onAccept }: TermsModalProps) {
         <div className="space-y-1.5 rounded-xl bg-zinc-900/70 border border-zinc-800/80 p-3.5">
           <div className="flex items-center gap-1.5 text-emerald-400 font-semibold text-xs">
             <Shield className="h-3.5 w-3.5 shrink-0" />
-            <h3>3. Assumption of Risk & Liability Release</h3>
+            <h3>3. Assumption of Risk</h3>
           </div>
           <p className="text-zinc-400 text-[11px]">
-            Heavy barbell lifting, dumbbell exercises, and athletic training carry inherent risks of
-            physical injury, including sprains, tears, fractures, or severe disability.
+            Strength training and exercise carry real risks of injury, including strains, tears, and
+            fractures.
           </p>
           <p className="text-zinc-400 text-[11px]">
-            You acknowledge that all workouts logged and performed are done entirely at your own
-            voluntary risk. You release LiftUp, its developers, and affiliates from any liability,
-            injury claims, or damages resulting from your physical activities.
+            You perform every workout at your own risk. LiftUp and its creators are not responsible
+            for injuries, equipment issues, or damages during your training sessions.
           </p>
         </div>
 
@@ -91,16 +85,14 @@ export function TermsModal({ isOpen, onClose, onAccept }: TermsModalProps) {
         <div className="space-y-1.5 rounded-xl bg-zinc-900/70 border border-zinc-800/80 p-3.5">
           <div className="flex items-center gap-1.5 text-emerald-400 font-semibold text-xs">
             <Lock className="h-3.5 w-3.5 shrink-0" />
-            <h3>4. Data Ownership & Privacy Safeguards</h3>
+            <h3>4. Your Data & Privacy</h3>
           </div>
           <p className="text-zinc-400 text-[11px]">
-            Your workout history, weight lifted, and progression routines belong exclusively to you.
-            Your passwords and authentication tokens are secured with industry-standard
-            cryptographic hashing.
+            Your workout history, logged sets, and routines belong to you. Passwords are stored
+            using cryptographic hashing and sessions use signed tokens.
           </p>
           <p className="text-zinc-400 text-[11px]">
-            We do not sell, rent, or distribute your personal exercise data to third-party brokers,
-            advertisers, or insurers.
+            We do not sell, rent, or share your exercise data with advertisers or data brokers.
           </p>
         </div>
 
@@ -108,12 +100,11 @@ export function TermsModal({ isOpen, onClose, onAccept }: TermsModalProps) {
         <div className="space-y-1.5 rounded-xl bg-zinc-900/70 border border-zinc-800/80 p-3.5">
           <div className="flex items-center gap-1.5 text-emerald-400 font-semibold text-xs">
             <UserCheck className="h-3.5 w-3.5 shrink-0" />
-            <h3>5. Account Security & Acceptable Use</h3>
+            <h3>5. Account Security & Fair Use</h3>
           </div>
           <p className="text-zinc-400 text-[11px]">
-            You are responsible for safeguarding your login credentials and for all actions taken
-            under your account. You agree not to attempt unauthorized access, reverse-engineering,
-            or automated extraction of service systems.
+            Keep your password private. You are responsible for activity under your account. Do not
+            attempt unauthorized access or automated scraping of the app.
           </p>
         </div>
 
@@ -121,12 +112,11 @@ export function TermsModal({ isOpen, onClose, onAccept }: TermsModalProps) {
         <div className="space-y-1.5 rounded-xl bg-zinc-900/70 border border-zinc-800/80 p-3.5">
           <div className="flex items-center gap-1.5 text-emerald-400 font-semibold text-xs">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-            <h3>6. Modifications to Service</h3>
+            <h3>6. Changes to the App</h3>
           </div>
           <p className="text-zinc-400 text-[11px]">
-            We reserve the right to enhance, update, or modify application features to maintain
-            service performance and security. Continued use following any policy revisions
-            constitutes agreement to updated terms.
+            We may update features or adjust these terms over time. Continuing to use LiftUp after
+            an update means you accept the revised terms.
           </p>
         </div>
       </div>

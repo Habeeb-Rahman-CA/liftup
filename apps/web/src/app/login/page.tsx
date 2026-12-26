@@ -94,11 +94,9 @@ function LoginFormContent() {
 
         <div className="space-y-1">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-100">
-            Start your Journey
+            Welcome back
           </h1>
-          <p className="text-xs sm:text-sm text-zinc-400">
-            Enter valid email & password to continue
-          </p>
+          <p className="text-xs sm:text-sm text-zinc-400">Sign in with your email and password.</p>
         </div>
       </div>
 
@@ -187,10 +185,10 @@ function LoginFormContent() {
           />
           <button
             type="button"
-            onClick={() => alert('Password reset is not configured yet for this demo.')}
+            onClick={() => alert("Password reset isn't available yet.")}
             className="text-zinc-400 hover:text-zinc-200 transition-colors"
           >
-            Forgot Password?
+            Forgot password?
           </button>
         </div>
 
@@ -215,7 +213,7 @@ function LoginFormContent() {
 
       {/* Bottom Footer Link */}
       <div className="pb-6 sm:pb-8 text-center text-xs text-zinc-400">
-        Haven&apos;t any account?{' '}
+        Don&apos;t have an account?{' '}
         <Link
           href="/register"
           className="text-emerald-400 hover:text-emerald-300 font-semibold underline underline-offset-4 ml-1"

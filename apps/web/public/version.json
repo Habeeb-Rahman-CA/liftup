@@ -1,11 +1,11 @@
 {
-  "version": "1.5.0",
-  "releasedAt": "2026-12-25",
-  "title": "Workout Calendar & Activity Tracking",
+  "version": "1.5.1",
+  "releasedAt": "2026-12-26",
+  "title": "UI Polish & Copy Improvements",
   "notes": [
-    "Added a mobile-first Workout Calendar page with swipeable monthly navigation and quick topbar access",
-    "Track daily workout statuses at a glance: Done, Partial, Skipped, Rest, and Missed",
-    "Tap any past or current date to add, edit, or delete workout entries without changing your weekly schedule",
-    "Added monthly Consistency percentage and Best Streak overview below the calendar"
+    "Improved keyboard focus rings, dialog accessibility, and mobile viewport stability across pages",
+    "Added page-specific titles and descriptions for each route",
+    "Cleaned up wording across sign-in, registration, offline, settings, and terms pages",
+    "Fixed calendar edge cases for rest-day streaks, partial-to-done updates, and out-of-month taps"
   ]
 }

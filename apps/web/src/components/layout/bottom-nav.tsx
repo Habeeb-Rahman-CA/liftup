@@ -69,13 +69,18 @@ export const BottomNav: React.FC = () => {
             <Link
               key={item.href}
               href={item.href}
+              aria-label={item.label}
+              aria-current={isActive ? 'page' : undefined}
               className={`relative flex items-center justify-center h-10 px-2.5 rounded-xl select-none touch-manipulation transition-colors duration-250 ease-out ${
                 isActive
-                  ? 'bg-zinc-900 border border-zinc-750 text-emerald-400 shadow-sm'
+                  ? 'bg-zinc-900 border border-zinc-700/80 text-emerald-400 shadow-sm'
                   : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              <Icon className="h-4.5 w-4.5 shrink-0 transition-transform duration-250 ease-out" />
+              <Icon
+                className="h-4.5 w-4.5 shrink-0 transition-transform duration-250 ease-out"
+                aria-hidden="true"
+              />
 
               {/* Smooth Grid-Accordion Expansion for Label */}
               <div

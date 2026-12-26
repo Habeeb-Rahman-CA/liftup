@@ -99,7 +99,7 @@ export function PlateCalculatorModal({
                   min="0"
                   value={targetWeight || ''}
                   onChange={e => setTargetWeight(parseFloat(e.target.value) || 0)}
-                  className="w-full h-11 bg-zinc-900 border border-zinc-800 rounded-xl px-3 font-mono font-bold text-xl text-zinc-100 text-center focus:outline-none focus:border-emerald-500"
+                  className="w-full h-11 bg-zinc-900 border border-zinc-800 rounded-xl px-3 font-mono font-bold text-xl text-zinc-100 text-center focus-visible:outline-none focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/60"
                 />
               </div>
             </div>

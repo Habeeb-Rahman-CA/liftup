@@ -6,7 +6,7 @@ import { ArrowLeft, Shield, HeartPulse, Scale, Lock, FileText } from 'lucide-rea
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 p-4 sm:p-8">
+    <div className="min-h-svh bg-zinc-950 text-zinc-100 p-4 sm:p-8">
       <div className="max-w-3xl mx-auto space-y-8 py-6 sm:py-10">
         {/* Top Header */}
         <div className="flex items-center justify-between border-b border-zinc-800 pb-5">
@@ -55,9 +55,8 @@ export default function TermsPage() {
               <h2>1. Agreement to Terms</h2>
             </div>
             <p className="text-xs text-zinc-400">
-              By creating an account, accessing, or using the LiftUp platform (the
-              &quot;Service&quot;), you agree to be bound by these Terms of Service. If you do not
-              agree with any part of these terms, you may not register or utilize the Service.
+              By creating an account or using LiftUp, you agree to these Terms of Service. If you do
+              not agree with them, please do not use the app.
             </p>
           </div>
 
@@ -65,23 +64,21 @@ export default function TermsPage() {
           <div className="rounded-lg bg-zinc-900 border border-zinc-800 p-5 space-y-2.5">
             <div className="flex items-center gap-2 text-emerald-400 font-semibold text-base">
               <HeartPulse className="h-4 w-4" />
-              <h2>2. Physical Health & Medical Exercise Disclaimer</h2>
+              <h2>2. Health & Exercise Disclaimer</h2>
             </div>
             <p className="text-xs text-zinc-400">
-              LiftUp is purely a software utility designed for digital workout logging, progressive
-              overload tracking, and routine management. LiftUp does not provide medical advice,
-              diagnosis, physical therapy, or certified coaching.
+              LiftUp is a workout log for tracking routines, sets, and progress. It does not offer
+              medical advice, physical therapy, or personal coaching.
             </p>
             <ul className="text-xs text-zinc-400 list-disc list-inside space-y-1.5 pl-1">
               <li>
-                <strong>Consult a Physician:</strong> Always seek the guidance of a qualified
-                medical doctor before beginning any resistance training, heavy weightlifting, or
-                high-intensity exercise regimen.
+                <strong>Check with a doctor:</strong> Talk to a qualified doctor before starting
+                heavy lifting or high-intensity training.
               </li>
               <li>
-                <strong>Listen to Your Body:</strong> If you experience dizziness, nausea, chest
-                pain, shortness of breath, or sharp joint pain while exercising, cease activity
-                immediately and seek medical attention.
+                <strong>Listen to your body:</strong> Stop exercising right away and get medical
+                help if you feel dizzy, nauseous, short of breath, or have chest or sharp joint
+                pain.
               </li>
             </ul>
           </div>
@@ -90,17 +87,15 @@ export default function TermsPage() {
           <div className="rounded-lg bg-zinc-900 border border-zinc-800 p-5 space-y-2.5">
             <div className="flex items-center gap-2 text-emerald-400 font-semibold text-base">
               <Shield className="h-4 w-4" />
-              <h2>3. Assumption of Risk & Liability Waiver</h2>
+              <h2>3. Assumption of Risk</h2>
             </div>
             <p className="text-xs text-zinc-400">
-              Weight training, barbell exercise, and athletic conditioning involve inherent physical
-              risks, including muscle strains, fractures, or severe injury. By utilizing LiftUp:
+              Strength training and exercise carry real risks of injury, including strains, tears,
+              and fractures.
             </p>
             <p className="text-xs text-zinc-400">
-              You explicitly acknowledge and agree that you perform all exercises, warmups, and
-              working sets at your own voluntary risk. You agree to hold LiftUp, its creators, and
-              affiliates harmless from any physical injuries, equipment failures, or damages arising
-              from your exercise sessions.
+              You perform every workout at your own risk. LiftUp and its creators are not
+              responsible for injuries, equipment issues, or damages during your training sessions.
             </p>
           </div>
 
@@ -108,16 +103,15 @@ export default function TermsPage() {
           <div className="rounded-lg bg-zinc-900 border border-zinc-800 p-5 space-y-2.5">
             <div className="flex items-center gap-2 text-emerald-400 font-semibold text-base">
               <Lock className="h-4 w-4" />
-              <h2>4. User Data Ownership & Privacy</h2>
+              <h2>4. Your Data & Privacy</h2>
             </div>
             <p className="text-xs text-zinc-400">
-              Your workout history, set records, kilograms lifted, and progression data are your
-              personal property. LiftUp safeguards your authentication credentials using
-              industry-standard cryptographic hashing and secure JWT tokens.
+              Your workout history, logged sets, and routines belong to you. Passwords are stored
+              using cryptographic hashing and sessions use signed tokens.
             </p>
             <p className="text-xs text-zinc-400">
-              We do not sell, rent, or trade your workout logs or personal health information to
-              third-party advertisers or data brokers.
+              We do not sell, rent, or share your workout logs or personal details with advertisers
+              or data brokers.
             </p>
           </div>
 
@@ -125,12 +119,11 @@ export default function TermsPage() {
           <div className="rounded-lg bg-zinc-900 border border-zinc-800 p-5 space-y-2.5">
             <div className="flex items-center gap-2 text-emerald-400 font-semibold text-base">
               <FileText className="h-4 w-4" />
-              <h2>5. Account Security & Responsibilities</h2>
+              <h2>5. Account Security</h2>
             </div>
             <p className="text-xs text-zinc-400">
-              You are responsible for maintaining the confidentiality of your account password and
-              are solely responsible for all activities occurring under your credentials. You agree
-              to immediately notify LiftUp if you discover any unauthorized access to your account.
+              Keep your password private. You are responsible for activity under your account. Let
+              us know right away if you notice unauthorized access.
             </p>
           </div>
         </div>

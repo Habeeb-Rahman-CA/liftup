@@ -285,7 +285,7 @@ export default function SettingsPage() {
           {profileSaved && (
             <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-800/80 text-emerald-300 text-xs flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>Profile updated successfully.</span>
+              <span>Profile saved.</span>
             </div>
           )}
 
@@ -514,9 +514,7 @@ export default function SettingsPage() {
 
               {/* Send Test Notification */}
               <div className="pt-2 border-t border-zinc-800/80 flex items-center justify-between gap-3 flex-wrap">
-                <p className="text-[11px] text-zinc-400">
-                  Verify push delivery on this device right now.
-                </p>
+                <p className="text-[11px] text-zinc-400">Send a test alert to this device.</p>
                 <Button
                   type="button"
                   size="sm"

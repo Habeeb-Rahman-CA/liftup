@@ -92,9 +92,11 @@ export default function RegisterPage() {
 
         <div className="space-y-1">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-100">
-            Start your Journey
+            Create your account
           </h1>
-          <p className="text-xs sm:text-sm text-zinc-400">Enter your registration information</p>
+          <p className="text-xs sm:text-sm text-zinc-400">
+            Set up your profile to start logging workouts.
+          </p>
         </div>
       </div>
 
@@ -196,7 +198,7 @@ export default function RegisterPage() {
                   }}
                   className="text-emerald-400 hover:text-emerald-300 font-medium underline underline-offset-2 transition-colors cursor-pointer"
                 >
-                  Terms of Services
+                  Terms of Service
                 </button>
               </span>
             }

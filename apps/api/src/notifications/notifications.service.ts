@@ -251,7 +251,7 @@ export class NotificationsService {
     }
 
     let title = 'LiftUp Test Notification';
-    let body = 'Push notifications are working on this device!';
+    let body = 'Notifications are working on this device.';
 
     try {
       const todayWorkout = await this.schedulesService.getTodayWorkout(
@@ -261,10 +261,10 @@ export class NotificationsService {
       if (todayWorkout.today && !todayWorkout.today.isRestDay) {
         const count = todayWorkout.today.exercises?.length || 0;
         title = `Today's Workout: ${todayWorkout.today.name}`;
-        body = `${count} ${count === 1 ? 'exercise' : 'exercises'} in ${todayWorkout.scheduleName}. Push notifications are working!`;
+        body = `${count} ${count === 1 ? 'exercise' : 'exercises'} in ${todayWorkout.scheduleName}. Notifications are working.`;
       } else if (todayWorkout.today?.isRestDay) {
         title = `Today is a Rest Day (${todayWorkout.scheduleName})`;
-        body = 'Recover well! Push notifications are working on this device.';
+        body = 'Rest up. Notifications are working on this device.';
       }
     } catch {
       // Fall back to default test message

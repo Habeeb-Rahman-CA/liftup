@@ -122,42 +122,34 @@ export const Navbar: React.FC = () => {
             </Button>
           </Link>
 
-          {/* Calendar Icon Button (Visible on Mobile & Desktop Topbar) */}
+          {/* Calendar Icon Link (Visible on Mobile & Desktop Topbar) */}
           <Link
             href="/calendar"
-            className="flex items-center"
             title="Workout Calendar"
             aria-label="Workout calendar"
+            aria-current={pathname.startsWith('/calendar') ? 'page' : undefined}
+            className={`h-8 w-8 sm:h-8.5 sm:w-8.5 rounded-full flex items-center justify-center transition-all border select-none touch-manipulation active:scale-95 ${
+              pathname.startsWith('/calendar')
+                ? 'bg-emerald-950 border-emerald-700 text-emerald-300 shadow-inner'
+                : 'bg-zinc-900/90 border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 hover:border-zinc-700'
+            }`}
           >
-            <button
-              type="button"
-              className={`h-8 w-8 sm:h-8.5 sm:w-8.5 rounded-full flex items-center justify-center transition-all border select-none ${
-                pathname.startsWith('/calendar')
-                  ? 'bg-emerald-950 border-emerald-700 text-emerald-300 shadow-inner'
-                  : 'bg-zinc-900/90 border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-850 hover:border-zinc-700'
-              }`}
-            >
-              <CalendarDays className="h-4 w-4" />
-            </button>
+            <CalendarDays className="h-4 w-4" aria-hidden="true" />
           </Link>
 
-          {/* History Icon Button (On Left of User Profile in Topbar) */}
+          {/* History Icon Link (On Left of User Profile in Topbar) */}
           <Link
             href="/history"
-            className="flex items-center"
             title="History & Logs"
             aria-label="History and logs"
+            aria-current={pathname === '/history' ? 'page' : undefined}
+            className={`h-8 w-8 sm:h-8.5 sm:w-8.5 rounded-full flex items-center justify-center transition-all border select-none touch-manipulation active:scale-95 ${
+              pathname === '/history'
+                ? 'bg-zinc-800 border-zinc-600 text-zinc-100 shadow-inner'
+                : 'bg-zinc-900/90 border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 hover:border-zinc-700'
+            }`}
           >
-            <button
-              type="button"
-              className={`h-8 w-8 sm:h-8.5 sm:w-8.5 rounded-full flex items-center justify-center transition-all border select-none ${
-                pathname === '/history'
-                  ? 'bg-zinc-800 border-zinc-600 text-zinc-100 shadow-inner'
-                  : 'bg-zinc-900/90 border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-850 hover:border-zinc-700'
-              }`}
-            >
-              <History className="h-4 w-4" />
-            </button>
+            <History className="h-4 w-4" aria-hidden="true" />
           </Link>
 
           {/* User Profile Section (Avatar with Popover Menu) */}

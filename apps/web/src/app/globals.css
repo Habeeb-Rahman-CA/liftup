@@ -90,11 +90,21 @@
     text-size-adjust: 100%;
     -webkit-text-size-adjust: 100%;
     touch-action: pan-x pan-y;
+    overflow-x: clip;
   }
   body {
-    @apply bg-background text-foreground font-sans antialiased min-h-screen selection:bg-emerald-950 selection:text-emerald-300;
+    @apply bg-background text-foreground font-sans antialiased min-h-svh selection:bg-emerald-950 selection:text-emerald-300;
     overscroll-behavior-y: none;
     touch-action: pan-x pan-y;
+    overflow-x: clip;
+    hanging-punctuation: first last;
+  }
+  .font-mono,
+  code,
+  pre,
+  kbd,
+  samp {
+    font-variant-numeric: slashed-zero tabular-nums;
   }
   /* Text selection allowed for interactive/readable elements */
   p, h1, h2, h3, h4, h5, h6, span, input, textarea, label, [contenteditable="true"] {

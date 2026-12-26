@@ -20,19 +20,19 @@ export default function WelcomePage() {
 
   if (authLoading || user) {
     return (
-      <div className="flex-1 min-h-[100dvh] flex items-center justify-center p-8 bg-zinc-950">
+      <div className="flex-1 min-h-svh flex items-center justify-center p-8 bg-zinc-950">
         <div className="h-6 w-6 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="relative min-h-[100dvh] flex flex-col justify-end bg-zinc-950 overflow-hidden">
+    <div className="relative min-h-svh flex flex-col justify-end bg-zinc-950 overflow-hidden">
       {/* Background Visual with Dark Minimalist Gradient */}
-      <div className="absolute inset-0 z-0">
+      <div className="absolute inset-0 z-0" aria-hidden="true">
         <Image
           src="/hajime-hero-bg.jpg"
-          alt="LiftUp Background"
+          alt=""
           fill
           priority
           className="object-cover object-center opacity-50 sm:opacity-90"
@@ -44,13 +44,12 @@ export default function WelcomePage() {
       <div className="relative z-10 p-6 sm:p-10 pb-10 sm:pb-12 max-w-lg mx-auto w-full space-y-6">
         <div className="space-y-2.5">
           <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-zinc-100 leading-tight">
-            Track your strength.
+            Log your lifts.
             <br />
-            <span className="text-emerald-400">Elevate your progress!</span>
+            <span className="text-emerald-400">See your progress.</span>
           </h1>
           <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
-            Minimalist, distraction-free progression tracking for strength training, routines, and
-            daily workout logs.
+            A simple workout tracker for your routines, sets, and daily meals.
           </p>
         </div>
 

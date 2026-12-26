@@ -23,12 +23,10 @@ export default function OfflinePage() {
 
         {/* Text */}
         <div className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-100">
-            You're currently offline
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-100">You&apos;re offline</h1>
           <p className="text-sm text-zinc-400 leading-relaxed max-w-sm mx-auto">
-            LiftUp cached your app shell so you can keep logging sets. When your connection returns,
-            syncing will resume automatically.
+            You can still log sets without a connection. Everything will sync once you&apos;re back
+            online.
           </p>
         </div>
 
@@ -36,11 +34,10 @@ export default function OfflinePage() {
         <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800 text-left space-y-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400 uppercase tracking-wider">
             <Dumbbell className="h-4 w-4" />
-            <span>Active Workout Safe</span>
+            <span>Workout saved locally</span>
           </div>
           <p className="text-xs text-zinc-400 leading-relaxed">
-            Your current workout and logged sets are stored securely in local device storage and
-            will not be lost.
+            Your active workout and logged sets stay on this device and won&apos;t be lost.
           </p>
         </div>
 

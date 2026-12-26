@@ -66,7 +66,7 @@ export function PwaInstallBanner() {
                 Install LiftUp App
               </h4>
               <p className="text-xs text-zinc-400 mt-0.5 leading-snug">
-                Track workouts offline with zero lag & keep display awake in gym.
+                Log workouts offline and keep your screen awake while training.
               </p>
             </div>
           </div>

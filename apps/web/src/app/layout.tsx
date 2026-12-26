@@ -51,8 +51,7 @@ export const metadata: Metadata = {
     default: 'LiftUp - Workout & Strength Tracking',
     template: '%s | LiftUp',
   },
-  description:
-    'Minimalist strength & workout tracking mobile PWA. Log workouts, progressive overload benchmarks, and daily nutrition.',
+  description: 'Track your workouts, sets, progressive overload, and daily meals.',
   applicationName: 'LiftUp',
   keywords: [
     'workout tracker',
@@ -73,8 +72,7 @@ export const metadata: Metadata = {
     url: baseUrl,
     siteName: 'LiftUp',
     title: 'LiftUp - Workout & Strength Tracking',
-    description:
-      'Minimalist strength & workout tracking mobile PWA. Log workouts, progressive overload benchmarks, and daily nutrition.',
+    description: 'Track your workouts, sets, progressive overload, and daily meals.',
     images: [
       {
         url: '/hajime-hero-bg.jpg',
@@ -87,8 +85,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'LiftUp - Workout & Strength Tracking',
-    description:
-      'Minimalist strength & workout tracking mobile PWA. Log workouts, progressive overload benchmarks, and daily nutrition.',
+    description: 'Track your workouts, sets, progressive overload, and daily meals.',
     images: ['/hajime-hero-bg.jpg'],
   },
   appleWebApp: {
@@ -116,7 +113,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} dark`}>
-      <body className="min-h-screen flex flex-col bg-zinc-950 text-zinc-100 font-sans antialiased selection:bg-emerald-950 selection:text-emerald-300">
+      <body className="min-h-svh flex flex-col bg-zinc-950 text-zinc-100 font-sans antialiased selection:bg-emerald-950 selection:text-emerald-300">
         <AuthProvider>
           <ActiveWorkoutProvider>
             <Navbar />

@@ -121,18 +121,36 @@ export default function CalendarPage() {
     try {
       const data = await sessionsApi.getCalendarMonth(year, month);
       setCalendarData(data);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load workout calendar');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to load workout calendar');
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (user) {
-      void loadMonth(viewYear, viewMonth);
-    }
-  }, [user, viewYear, viewMonth, loadMonth]);
+    if (!user) return;
+    let cancelled = false;
+    sessionsApi
+      .getCalendarMonth(viewYear, viewMonth)
+      .then(data => {
+        if (!cancelled) {
+          setCalendarData(data);
+          setError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Failed to load workout calendar');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, viewYear, viewMonth]);
 
   // Load schedules & exercise catalog once for the entry modal
   useEffect(() => {
@@ -219,8 +237,8 @@ export default function CalendarPage() {
       await sessionsApi.deleteCalendarEntry(selectedDate);
       setDeleteConfirmOpen(false);
       await loadMonth(viewYear, viewMonth);
-    } catch (err: any) {
-      setError(err.message || 'Failed to delete workout entry');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to delete workout entry');
     } finally {
       setIsDeleting(false);
     }
@@ -313,24 +331,6 @@ export default function CalendarPage() {
     }
   }, [selectedDate]);
 
-  if (authLoading || !user) {
-    return (
-      <main className="flex-1 p-3.5 sm:p-8 max-w-4xl mx-auto w-full space-y-4 pb-32 sm:pb-20 animate-pulse">
-        <div className="h-[420px] bg-zinc-900/80 border border-zinc-800 rounded-2xl" />
-      </main>
-    );
-  }
-
-  const summaryItems = calendarData?.summary
-    ? ([
-        { key: 'COMPLETED', value: calendarData.summary.workedOut },
-        { key: 'PARTIALLY_COMPLETED', value: calendarData.summary.partiallyCompleted },
-        { key: 'SKIPPED', value: calendarData.summary.skipped },
-        { key: 'REST', value: calendarData.summary.restDay },
-        { key: 'NOT_WORKED_OUT', value: calendarData.summary.notWorkedOut },
-      ] as const)
-    : [];
-
   // Derive monthly consistency & best streak from calendarData
   const monthlyStats = useMemo(() => {
     const daysMap = calendarData?.days || {};
@@ -371,6 +371,24 @@ export default function CalendarPage() {
       bestStreak,
     };
   }, [calendarData]);
+
+  if (authLoading || !user) {
+    return (
+      <main className="flex-1 p-3.5 sm:p-8 max-w-4xl mx-auto w-full space-y-4 pb-32 sm:pb-20 animate-pulse">
+        <div className="h-[420px] bg-zinc-900/80 border border-zinc-800 rounded-2xl" />
+      </main>
+    );
+  }
+
+  const summaryItems = calendarData?.summary
+    ? ([
+        { key: 'COMPLETED', value: calendarData.summary.workedOut },
+        { key: 'PARTIALLY_COMPLETED', value: calendarData.summary.partiallyCompleted },
+        { key: 'SKIPPED', value: calendarData.summary.skipped },
+        { key: 'REST', value: calendarData.summary.restDay },
+        { key: 'NOT_WORKED_OUT', value: calendarData.summary.notWorkedOut },
+      ] as const)
+    : [];
 
   return (
     <main className="flex-1 p-3.5 sm:p-8 max-w-4xl mx-auto w-full space-y-4 pb-32 sm:pb-20">
@@ -461,7 +479,7 @@ export default function CalendarPage() {
                     key={cell.dateKey}
                     type="button"
                     onClick={() => handleDateClick(cell)}
-                    className="py-2.5 sm:py-3 px-0.5 sm:px-1.5 flex flex-col items-center justify-start gap-1.5 cursor-pointer touch-manipulation active:scale-95 transition-transform focus:outline-none"
+                    className="py-2.5 sm:py-3 px-0.5 sm:px-1.5 rounded-xl flex flex-col items-center justify-start gap-1.5 cursor-pointer touch-manipulation active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-400"
                   >
                     {/* Date Circle */}
                     <span

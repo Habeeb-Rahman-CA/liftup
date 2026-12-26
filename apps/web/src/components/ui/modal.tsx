@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useId } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useModalLock } from '@/hooks/use-modal-lock';
@@ -36,6 +36,7 @@ export function Modal({
   className,
 }: ModalProps) {
   useModalLock(isOpen, onClose, disableClose);
+  const titleId = useId();
 
   if (!isOpen) return null;
 
@@ -54,18 +55,27 @@ export function Modal({
         )}
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
         onClick={e => e.stopPropagation()}
       >
         {/* Standard LiftUp Modal Header */}
         <div className="flex items-center justify-between p-4 border-b border-zinc-800 bg-zinc-900/60 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             {icon && (
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-950 border border-emerald-800 text-emerald-400">
+              <div
+                aria-hidden="true"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-950 border border-emerald-800 text-emerald-400"
+              >
                 {icon}
               </div>
             )}
             <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-semibold text-zinc-100 truncate">{title}</h2>
+              <h2
+                id={titleId}
+                className="text-sm sm:text-base font-semibold text-zinc-100 truncate"
+              >
+                {title}
+              </h2>
               {subtitle && <p className="text-[11px] text-zinc-400 truncate">{subtitle}</p>}
             </div>
           </div>
@@ -74,7 +84,7 @@ export function Modal({
             disabled={disableClose}
             onClick={onClose}
             aria-label="Close dialog"
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 disabled:opacity-50 transition-colors shrink-0"
+            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 disabled:opacity-50 transition-colors shrink-0 cursor-pointer touch-manipulation"
           >
             <X className="h-4 w-4" />
           </button>

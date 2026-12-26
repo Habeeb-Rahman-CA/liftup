@@ -107,7 +107,7 @@ export function EditDayModal({ isOpen, day, dayName, onClose, onSave }: EditDayM
             onChange={e => setDescription(e.target.value)}
             rows={3}
             placeholder="e.g. Focus on progressive overload on bench press..."
-            className="w-full bg-zinc-900 border border-zinc-800 text-zinc-100 placeholder:text-zinc-600 text-xs p-2.5 rounded-xl focus:outline-none focus:border-emerald-600 resize-none"
+            className="w-full bg-zinc-900 border border-zinc-800 text-zinc-100 placeholder:text-zinc-600 text-xs p-2.5 rounded-xl focus-visible:outline-none focus-visible:border-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-500/60 resize-none"
           />
         </div>
 
