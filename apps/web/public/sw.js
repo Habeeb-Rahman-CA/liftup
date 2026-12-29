@@ -1,15 +1,14 @@
 /**
  * LiftUp PWA Service Worker
- * Robust offline shell caching, intelligent cache invalidation, and zero sensitive API caching.
+ * Offline shell caching, safe cache invalidation, and zero interception of API or Next.js RSC requests.
  */
 
-const CACHE_VERSION = 'liftup-v1.5.1';
+const CACHE_VERSION = 'liftup-v1.5.2';
 const STATIC_CACHE = `liftup-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `liftup-runtime-${CACHE_VERSION}`;
 const OFFLINE_FALLBACK = '/offline';
 
 const PRECACHE_ASSETS = [
-  '/',
   OFFLINE_FALLBACK,
   '/manifest.webmanifest',
   '/favicon.ico',
@@ -20,7 +19,7 @@ const PRECACHE_ASSETS = [
   '/apple-touch-icon.png',
 ];
 
-// 1. Install Event: Precache offline shell & assets
+// 1. Install Event: Precache offline shell & static icons
 // Note: Do NOT auto-skipWaiting so active users see the update prompt with release notes
 // and control when the app reloads via the SKIP_WAITING message.
 self.addEventListener('install', event => {
@@ -42,7 +41,6 @@ self.addEventListener('activate', event => {
         return Promise.all(
           cacheNames.map(cacheName => {
             if (!currentCaches.includes(cacheName)) {
-              console.log('[Service Worker] Deleting outdated cache:', cacheName);
               return caches.delete(cacheName);
             }
           }),
@@ -51,6 +49,22 @@ self.addEventListener('activate', event => {
       .then(() => self.clients.claim()),
   );
 });
+
+// Helper: Check if request is a Next.js App Router RSC / prefetch / internal data request
+function isNextRouterDataRequest(url, request) {
+  if (url.searchParams.has('_rsc')) {
+    return true;
+  }
+  if (
+    request.headers.get('RSC') === '1' ||
+    request.headers.has('Next-Router-Prefetch') ||
+    request.headers.has('Next-Router-State-Tree') ||
+    request.headers.has('Next-Url')
+  ) {
+    return true;
+  }
+  return false;
+}
 
 // Helper: Check if request is a sensitive API or mutation
 function isApiOrSensitiveRequest(url, request) {
@@ -81,12 +95,12 @@ function isApiOrSensitiveRequest(url, request) {
     return true;
   }
 
-  // Cross-origin API calls (e.g., NestJS backend on port 4000 or external API)
+  // Cross-origin API calls (e.g., NestJS backend or external API)
   if (url.origin !== self.location.origin) {
     return true;
   }
 
-  // Requests containing authorization headers or cookies
+  // Requests containing authorization headers
   if (request.headers.has('authorization')) {
     return true;
   }
@@ -104,19 +118,28 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // A. Bypass sensitive / API / non-GET requests completely (Network-Only)
-  if (isApiOrSensitiveRequest(url, request)) {
+  // Avoid Chromium ERR_CACHE_MISS on only-if-cached requests with non-same-origin mode
+  if (request.cache === 'only-if-cached' && request.mode !== 'same-origin') {
+    return;
+  }
+
+  // A. Bypass API, non-GET, and Next.js App Router RSC/prefetch requests completely
+  if (isApiOrSensitiveRequest(url, request) || isNextRouterDataRequest(url, request)) {
     return;
   }
 
   // B. HTML Document Navigation: Network-First with Offline Page Fallback
-  // This ensures new deployments load immediately without getting stuck with stale HTML
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then(response => {
-          // If valid response, clone and cache for offline access
-          if (response && response.status === 200) {
+          // Only cache direct, non-redirected 200 HTML responses
+          if (
+            response &&
+            response.status === 200 &&
+            !response.redirected &&
+            response.type === 'basic'
+          ) {
             const responseClone = response.clone();
             caches.open(RUNTIME_CACHE).then(cache => {
               cache.put(request, responseClone);
@@ -125,12 +148,10 @@ self.addEventListener('fetch', event => {
           return response;
         })
         .catch(async () => {
-          // Try returning cached version of this route
           const cachedResponse = await caches.match(request);
           if (cachedResponse) {
             return cachedResponse;
           }
-          // Fall back to dedicated offline shell
           const offlinePage = await caches.match(OFFLINE_FALLBACK);
           return (
             offlinePage ||
@@ -153,26 +174,28 @@ self.addEventListener('fetch', event => {
   ) {
     event.respondWith(
       caches.match(request).then(cachedResponse => {
-        const fetchPromise = fetch(request)
-          .then(networkResponse => {
-            if (networkResponse && networkResponse.status === 200) {
-              const responseClone = networkResponse.clone();
-              caches.open(RUNTIME_CACHE).then(cache => {
-                cache.put(request, responseClone);
-              });
-            }
-            return networkResponse;
-          })
-          .catch(() => cachedResponse);
+        const fetchPromise = fetch(request).then(networkResponse => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseClone = networkResponse.clone();
+            caches.open(RUNTIME_CACHE).then(cache => {
+              cache.put(request, responseClone);
+            });
+          }
+          return networkResponse;
+        });
 
-        return cachedResponse || fetchPromise;
+        if (cachedResponse) {
+          fetchPromise.catch(() => {});
+          return cachedResponse;
+        }
+
+        return fetchPromise;
       }),
     );
     return;
   }
 
-  // D. Default fallback for other requests: Network with Cache Fallback
-  event.respondWith(fetch(request).catch(() => caches.match(request)));
+  // All other requests go directly to the network natively (no fallback respondWith(undefined))
 });
 
 // 4. Message Event: Allow skipWaiting & cache clearing from client update prompt

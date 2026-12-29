@@ -1,11 +1,11 @@
 {
-  "version": "1.5.1",
-  "releasedAt": "2026-12-26",
-  "title": "UI Polish & Copy Improvements",
+  "version": "1.5.2",
+  "releasedAt": "2026-12-29",
+  "title": "Dashboard Loading Fix, Dumbbell Calculator & Report Fixes",
   "notes": [
-    "Improved keyboard focus rings, dialog accessibility, and mobile viewport stability across pages",
-    "Added page-specific titles and descriptions for each route",
-    "Cleaned up wording across sign-in, registration, offline, settings, and terms pages",
-    "Fixed calendar edge cases for rest-day streaks, partial-to-done updates, and out-of-month taps"
+    "Fixed a service worker cache bug that could leave the Dashboard stuck loading in production",
+    "Added Dumbbell mode (fixed and adjustable) to the Weight Calculator and Bodyweight (BW) display for 0 kg sets",
+    "Fixed Progress weekly activity alignment to Monday-Sunday weeks and added colors for Rest, Skipped, and Missed days",
+    "Removed the automatic rest timer popup after completing sets"
   ]
 }

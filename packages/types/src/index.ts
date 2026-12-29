@@ -602,6 +602,7 @@ export interface WorkoutConsistencyDto {
     weekLabel: string;
     completedCount: number;
     daysActive: number[];
+    dayStatuses?: Record<number, CalendarDayStatus>;
   }[];
 }
 

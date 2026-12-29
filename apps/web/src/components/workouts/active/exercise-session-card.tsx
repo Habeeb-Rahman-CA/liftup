@@ -114,7 +114,7 @@ interface ExerciseSessionCardProps {
   onAddSet: (exerciseLogId: string, type?: SetType) => Promise<void>;
   onDeleteSet: (setId: string) => Promise<void>;
   onRemoveExercise: (exerciseLogId: string) => Promise<void>;
-  onSetCompleted: () => void;
+  onSetCompleted?: () => void;
 }
 
 export function ExerciseSessionCard({
@@ -135,9 +135,10 @@ export function ExerciseSessionCard({
   const [showPrevCard, setShowPrevCard] = useState(true);
   const [isAutofilling, setIsAutofilling] = useState(false);
 
-  // Ergonomics state: Plate Calculator, Numeric Keypad, RPE chips
+  // Ergonomics state: Weight Calculator, Numeric Keypad, RPE chips
   const [plateCalcOpen, setPlateCalcOpen] = useState(false);
   const [plateCalcWeight, setPlateCalcWeight] = useState<number>(60);
+  const [plateCalcSetId, setPlateCalcSetId] = useState<string | null>(null);
   const [keypadTarget, setKeypadTarget] = useState<{
     setId: string;
     field: 'weight' | 'reps';
@@ -181,7 +182,7 @@ export function ExerciseSessionCard({
       }
       // Subtle audio click / chime on iOS / Web Audio API
       playChime();
-      onSetCompleted();
+      onSetCompleted?.();
     }
   };
 
@@ -245,7 +246,8 @@ export function ExerciseSessionCard({
       prev.reps !== null &&
       prev.reps !== undefined
     ) {
-      return { text: `${prev.weight}kg × ${prev.reps}`, hasData: true };
+      const weightLabel = prev.weight === 0 ? 'BW' : `${prev.weight}kg`;
+      return { text: `${weightLabel} × ${prev.reps}`, hasData: true };
     }
     if (prev.reps !== null && prev.reps !== undefined) {
       return { text: `${prev.reps} reps`, hasData: true };
@@ -580,8 +582,16 @@ export function ExerciseSessionCard({
                       )}
                     </div>
 
-                    {/* Weight Input (kg/lbs) + Plate Calculator Quick Tap */}
+                    {/* Weight Input (kg/lbs; 0 = Bodyweight) + Weight Calculator Quick Tap */}
                     <div className="col-span-3 relative flex items-center">
+                      {set.weight === 0 && (
+                        <span
+                          className="pointer-events-none absolute left-1.5 px-1 py-0.5 rounded text-[9px] font-mono font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-800/80 leading-none"
+                          title="Bodyweight (0 kg)"
+                        >
+                          BW
+                        </span>
+                      )}
                       <ControlledSetInput
                         value={set.weight}
                         onCommit={val => onUpdateSet(set.id, { weight: val })}
@@ -589,8 +599,10 @@ export function ExerciseSessionCard({
                         inputMode="decimal"
                         step="0.5"
                         min="0"
-                        placeholder="0"
+                        placeholder="BW"
                         className={`w-full h-9 text-center text-sm font-mono font-bold rounded-xl border focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-colors touch-manipulation ${
+                          set.weight === 0 ? 'pl-6 pr-5' : ''
+                        } ${
                           set.completed
                             ? 'bg-emerald-950/40 border-emerald-800 text-emerald-200'
                             : isNextActive
@@ -601,11 +613,12 @@ export function ExerciseSessionCard({
                       <button
                         type="button"
                         onClick={() => {
+                          setPlateCalcSetId(set.id);
                           setPlateCalcWeight(set.weight || 60);
                           setPlateCalcOpen(true);
                         }}
                         className="absolute right-1 text-zinc-500 hover:text-emerald-400 p-1 rounded transition-colors"
-                        title="Plate Math Barbell Assistant"
+                        title="Weight Calculator (Barbell & Dumbbell)"
                       >
                         <Calculator className="h-3 w-3" />
                       </button>
@@ -774,7 +787,10 @@ export function ExerciseSessionCard({
         onClose={() => setPlateCalcOpen(false)}
         initialWeight={plateCalcWeight}
         onApplyWeight={weight => {
-          const targetSet = log.setLogs?.find(s => !s.completed) || log.setLogs?.[0];
+          const targetSet =
+            (plateCalcSetId ? log.setLogs?.find(s => s.id === plateCalcSetId) : null) ||
+            log.setLogs?.find(s => !s.completed) ||
+            log.setLogs?.[0];
           if (targetSet) {
             onUpdateSet(targetSet.id, { weight });
           }

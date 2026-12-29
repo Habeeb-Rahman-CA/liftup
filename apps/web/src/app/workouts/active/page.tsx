@@ -12,7 +12,6 @@ import { Button, Input, ConfirmDialog, ErrorBanner } from '@/components/ui';
 import { ExerciseSessionCard } from '@/components/workouts/active/exercise-session-card';
 import { FinishWorkoutModal } from '@/components/workouts/active/finish-workout-modal';
 import { AddSessionExerciseModal } from '@/components/workouts/active/add-session-exercise-modal';
-import { RestTimer } from '@/components/workouts/active/rest-timer';
 import { SkipWorkoutModal } from '@/components/workouts/skip-workout-modal';
 import { PlateCalculatorModal } from '@/components/calculator/plate-calculator-modal';
 import {
@@ -55,7 +54,6 @@ export default function ActiveWorkoutPage() {
   const [isFinishing, setIsFinishing] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
   const [skipModalOpen, setSkipModalOpen] = useState(false);
-  const [restTimerOpen, setRestTimerOpen] = useState(false);
   const [plateCalcOpen, setPlateCalcOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -254,11 +252,6 @@ export default function ActiveWorkoutPage() {
       });
       syncEngine.updatePendingCount();
     }
-  };
-
-  // Trigger Rest Timer on set completion
-  const handleSetCompleted = () => {
-    setRestTimerOpen(true);
   };
 
   // Finish Workout
@@ -502,7 +495,6 @@ export default function ActiveWorkoutPage() {
               onAddSet={handleAddSet}
               onDeleteSet={handleDeleteSet}
               onRemoveExercise={handleRemoveExercise}
-              onSetCompleted={handleSetCompleted}
             />
           ))}
 
@@ -588,13 +580,6 @@ export default function ActiveWorkoutPage() {
         isOpen={plateCalcOpen}
         onClose={() => setPlateCalcOpen(false)}
         initialWeight={60}
-      />
-
-      {/* Floating Rest Timer */}
-      <RestTimer
-        isOpen={restTimerOpen}
-        onClose={() => setRestTimerOpen(false)}
-        initialSeconds={90}
       />
 
       {/* Skip Workout Modal */}

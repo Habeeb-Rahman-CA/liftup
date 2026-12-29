@@ -285,9 +285,11 @@ export function ExerciseHistoryModal({
                               </div>
 
                               <div className="col-span-4 text-center font-bold">
-                                {s.weight !== null && s.weight !== undefined
-                                  ? `${s.weight} kg`
-                                  : '-'}
+                                {s.weight === 0
+                                  ? 'BW'
+                                  : s.weight !== null && s.weight !== undefined
+                                    ? `${s.weight} kg`
+                                    : '-'}
                               </div>
 
                               <div className="col-span-4 text-center">

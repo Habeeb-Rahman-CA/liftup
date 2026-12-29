@@ -1,17 +1,20 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Calculator, X, Scale, Check } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Calculator, Check, Dumbbell } from 'lucide-react';
+import { Modal, Button, SegmentedTabs } from '@/components/ui';
 
 interface PlateCalculatorModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onApplyWeight?: (weight: number) => void;
+  onApplyWeight?: (_weight: number) => void;
   initialWeight?: number;
 }
 
-const AVAILABLE_PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25];
+type CalculatorMode = 'BARBELL' | 'DUMBBELL';
+
+const BARBELL_PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25];
+const DUMBBELL_PLATES_KG = [10, 5, 2.5, 1.25, 0.5];
 
 const PLATE_COLORS: Record<number, string> = {
   25: 'bg-red-600 border-red-500 text-white',
@@ -21,17 +24,37 @@ const PLATE_COLORS: Record<number, string> = {
   5: 'bg-zinc-200 border-zinc-100 text-zinc-950',
   2.5: 'bg-zinc-700 border-zinc-600 text-zinc-100',
   1.25: 'bg-zinc-800 border-zinc-700 text-zinc-300',
+  0.5: 'bg-zinc-900 border-zinc-700 text-zinc-400',
 };
 
 const PLATE_HEIGHTS: Record<number, string> = {
-  25: 'h-24 sm:h-28',
+  25: 'h-24 sm:h-26',
   20: 'h-22 sm:h-24',
   15: 'h-20 sm:h-22',
   10: 'h-16 sm:h-18',
   5: 'h-14 sm:h-16',
   2.5: 'h-12 sm:h-14',
   1.25: 'h-10 sm:h-12',
+  0.5: 'h-8 sm:h-10',
 };
+
+function computePlatesPerSide(totalWeight: number, baseWeight: number, availablePlates: number[]) {
+  let weightPerSide = Math.max(0, (totalWeight - baseWeight) / 2);
+  const plates: { weight: number; count: number }[] = [];
+
+  for (const plate of availablePlates) {
+    const count = Math.floor((weightPerSide + 1e-6) / plate);
+    if (count > 0) {
+      plates.push({ weight: plate, count });
+      weightPerSide = Math.max(0, weightPerSide - count * plate);
+    }
+  }
+
+  const totalCalculated = baseWeight + plates.reduce((acc, p) => acc + p.weight * p.count, 0) * 2;
+  const remainder = Math.max(0, Number((totalWeight - totalCalculated).toFixed(2)));
+
+  return { plates, totalCalculated, remainder };
+}
 
 export function PlateCalculatorModal({
   isOpen,
@@ -39,60 +62,63 @@ export function PlateCalculatorModal({
   onApplyWeight,
   initialWeight = 60,
 }: PlateCalculatorModalProps) {
+  const [mode, setMode] = useState<CalculatorMode>('BARBELL');
+
+  // Barbell state
   const [targetWeight, setTargetWeight] = useState<number>(initialWeight);
   const [barWeight, setBarWeight] = useState<number>(20);
 
-  if (!isOpen) return null;
+  // Dumbbell state
+  const [perDumbbellWeight, setPerDumbbellWeight] = useState<number>(
+    initialWeight > 0 && initialWeight <= 40 ? initialWeight : 12.5,
+  );
+  const [dumbbellCount, setDumbbellCount] = useState<1 | 2>(2);
+  const [dbHandleWeight, setDbHandleWeight] = useState<number>(0); // 0 = fixed dumbbell
 
-  // Calculate plates per side
-  const calculatePlates = () => {
-    let weightPerSide = Math.max(0, (targetWeight - barWeight) / 2);
-    const result: { weight: number; count: number }[] = [];
-
-    for (const plate of AVAILABLE_PLATES_KG) {
-      const count = Math.floor(weightPerSide / plate);
-      if (count > 0) {
-        result.push({ weight: plate, count });
-        weightPerSide -= count * plate;
-      }
+  const [prevOpen, setPrevOpen] = useState(isOpen);
+  if (isOpen !== prevOpen) {
+    setPrevOpen(isOpen);
+    if (isOpen && initialWeight > 0) {
+      setTargetWeight(initialWeight);
+      setPerDumbbellWeight(initialWeight <= 50 ? initialWeight : 12.5);
     }
+  }
 
-    const totalCalculated = barWeight + result.reduce((acc, p) => acc + p.weight * p.count, 0) * 2;
-    const remainder = Math.max(0, targetWeight - totalCalculated);
+  const barbellCalc = computePlatesPerSide(targetWeight, barWeight, BARBELL_PLATES_KG);
+  const dbCalc = computePlatesPerSide(perDumbbellWeight, dbHandleWeight, DUMBBELL_PLATES_KG);
+  const totalDumbbellLoad = Number((perDumbbellWeight * dumbbellCount).toFixed(2));
 
-    return { plates: result, totalCalculated, remainder };
-  };
-
-  const { plates, totalCalculated, remainder } = calculatePlates();
-
-  const PRESETS = [40, 60, 80, 100, 120, 140, 160, 180, 200];
+  const BARBELL_PRESETS = [40, 60, 80, 100, 120, 140];
+  const DUMBBELL_PRESETS = [5, 7.5, 10, 12.5, 15, 17.5, 20, 25, 30];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-zinc-950 border border-zinc-800 rounded-3xl p-5 sm:p-6 w-full max-w-md shadow-2xl space-y-5">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-zinc-800/80 pb-3.5">
-          <div className="flex items-center gap-2 text-emerald-400">
-            <Calculator className="h-5 w-5" />
-            <h3 className="font-bold text-base text-zinc-100">Barbell Plate Calculator</h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 transition-colors"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidth="md"
+      title="Weight Calculator"
+      subtitle={mode === 'BARBELL' ? 'Plates per side on barbell' : 'Fixed or adjustable dumbbells'}
+      icon={<Calculator className="h-4 w-4" />}
+    >
+      <div className="p-4 sm:p-5 space-y-4 overflow-y-auto">
+        {/* Equipment Mode Switcher */}
+        <SegmentedTabs<CalculatorMode>
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: 'BARBELL', label: 'Barbell', icon: <Calculator className="h-3.5 w-3.5" /> },
+            { value: 'DUMBBELL', label: 'Dumbbell', icon: <Dumbbell className="h-3.5 w-3.5" /> },
+          ]}
+        />
 
-        {/* Weight Inputs & Bar Selection */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex-1">
-              <label className="text-xs font-mono font-medium text-zinc-400 block mb-1">
-                TARGET TOTAL (KG)
-              </label>
-              <div className="relative">
+        {mode === 'BARBELL' ? (
+          <>
+            {/* Barbell Weight Input & Bar Weight */}
+            <div className="flex items-end justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                <label className="text-[11px] font-mono font-medium text-zinc-400 block mb-1">
+                  TARGET TOTAL (KG)
+                </label>
                 <input
                   type="number"
                   step="2.5"
@@ -102,152 +128,312 @@ export function PlateCalculatorModal({
                   className="w-full h-11 bg-zinc-900 border border-zinc-800 rounded-xl px-3 font-mono font-bold text-xl text-zinc-100 text-center focus-visible:outline-none focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/60"
                 />
               </div>
-            </div>
 
-            <div>
-              <label className="text-xs font-mono font-medium text-zinc-400 block mb-1">
-                BAR WEIGHT
-              </label>
-              <div className="flex items-center gap-1.5 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
-                <button
-                  type="button"
-                  onClick={() => setBarWeight(20)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-colors ${
-                    barWeight === 20
-                      ? 'bg-emerald-600 text-white'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  20kg
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBarWeight(15)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-colors ${
-                    barWeight === 15
-                      ? 'bg-emerald-600 text-white'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  15kg
-                </button>
+              <div className="shrink-0">
+                <label className="text-[11px] font-mono font-medium text-zinc-400 block mb-1">
+                  BAR
+                </label>
+                <div className="flex items-center gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800 h-11">
+                  {[20, 15, 10].map(w => (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => setBarWeight(w)}
+                      className={`px-2.5 h-full rounded-lg text-xs font-mono font-bold transition-colors cursor-pointer touch-manipulation ${
+                        barWeight === w
+                          ? 'bg-emerald-900 border border-emerald-700 text-emerald-100'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      {w}kg
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* Quick Presets */}
-          <div className="space-y-1.5">
-            <span className="text-[10px] font-mono uppercase text-zinc-500 font-semibold block">
-              QUICK TARGET PRESETS
-            </span>
+            {/* Barbell Quick Presets */}
             <div className="flex flex-wrap gap-1.5">
-              {PRESETS.map(weight => (
+              {BARBELL_PRESETS.map(weight => (
                 <button
                   key={weight}
                   type="button"
                   onClick={() => setTargetWeight(weight)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold border transition-all ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border transition-colors cursor-pointer touch-manipulation ${
                     targetWeight === weight
-                      ? 'bg-emerald-950 text-emerald-300 border-emerald-600'
-                      : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:border-zinc-700'
+                      ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
+                      : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:border-zinc-700 hover:text-zinc-200'
                   }`}
                 >
                   {weight}kg
                 </button>
               ))}
             </div>
-          </div>
-        </div>
 
-        {/* Visual Barbell Display */}
-        <div className="bg-zinc-900/90 rounded-2xl border border-zinc-800/80 p-4 space-y-3">
-          <div className="flex items-center justify-between text-xs font-mono">
-            <span className="text-zinc-400">PER SIDE BREAKDOWN</span>
-            <span className="text-emerald-400 font-bold">
-              {plates.length > 0
-                ? `${((totalCalculated - barWeight) / 2).toFixed(1)}kg / side`
-                : 'No plates needed'}
-            </span>
-          </div>
+            {/* Visual Barbell Display */}
+            <div className="bg-zinc-900/90 rounded-2xl border border-zinc-800/80 p-3.5 space-y-3">
+              <div className="flex items-center justify-between text-xs font-mono">
+                <span className="text-zinc-400">PER SIDE</span>
+                <span className="text-emerald-400 font-bold">
+                  {barbellCalc.plates.length > 0
+                    ? `${((barbellCalc.totalCalculated - barWeight) / 2).toFixed(1)}kg / side`
+                    : 'No plates'}
+                </span>
+              </div>
 
-          {/* Visual Bar Sleeve */}
-          <div className="flex items-center justify-center h-32 bg-zinc-950 rounded-xl border border-zinc-800/60 overflow-x-auto px-4 relative">
-            {/* Barbell sleeve rod */}
-            <div className="absolute inset-x-0 h-4 bg-gradient-to-r from-zinc-700 via-zinc-400 to-zinc-700 shadow-inner z-0" />
+              <div className="flex items-center justify-center h-28 bg-zinc-950 rounded-xl border border-zinc-800/60 overflow-x-auto px-4 relative">
+                <div className="absolute inset-x-0 h-3.5 bg-gradient-to-r from-zinc-700 via-zinc-400 to-zinc-700 shadow-inner z-0" />
+                <div className="h-18 w-2.5 bg-zinc-400 rounded-sm shadow-md z-10 mr-1 border border-zinc-300" />
+                <div className="flex items-center gap-1 z-10">
+                  {barbellCalc.plates.flatMap((p, pIdx) =>
+                    Array.from({ length: p.count }).map((_, cIdx) => (
+                      <div
+                        key={`${pIdx}-${cIdx}`}
+                        className={`w-5 sm:w-6 ${PLATE_HEIGHTS[p.weight]} ${
+                          PLATE_COLORS[p.weight]
+                        } rounded-md border flex items-center justify-center font-mono font-black text-[10px] shadow-md`}
+                      >
+                        <span className="-rotate-90">{p.weight}</span>
+                      </div>
+                    )),
+                  )}
+                  {barbellCalc.plates.length === 0 && (
+                    <span className="text-xs text-zinc-500 font-mono z-10 px-3 bg-zinc-950/85 rounded py-1">
+                      Empty bar ({barWeight}kg)
+                    </span>
+                  )}
+                </div>
+              </div>
 
-            {/* Collar */}
-            <div className="h-20 w-3 bg-zinc-400 rounded-sm shadow-md z-10 mr-1 border border-zinc-300" />
-
-            {/* Plates on Bar */}
-            <div className="flex items-center gap-1 z-10">
-              {plates.flatMap((p, pIdx) =>
-                Array.from({ length: p.count }).map((_, cIdx) => (
-                  <div
-                    key={`${pIdx}-${cIdx}`}
-                    className={`w-5 sm:w-6 ${PLATE_HEIGHTS[p.weight]} ${
-                      PLATE_COLORS[p.weight]
-                    } rounded-md border flex items-center justify-center font-mono font-black text-[10px] shadow-lg transform hover:scale-105 transition-transform`}
-                  >
-                    <span className="-rotate-90">{p.weight}</span>
-                  </div>
-                )),
+              {barbellCalc.plates.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 justify-center">
+                  {barbellCalc.plates.map((p, idx) => (
+                    <span
+                      key={idx}
+                      className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-mono font-semibold text-zinc-200"
+                    >
+                      {p.count}× <span className="text-emerald-400">{p.weight}kg</span>
+                    </span>
+                  ))}
+                </div>
               )}
 
-              {plates.length === 0 && (
-                <span className="text-xs text-zinc-600 font-mono z-10 px-4 bg-zinc-950/80 rounded py-1">
-                  Empty Bar ({barWeight}kg)
-                </span>
+              {barbellCalc.remainder > 0 && (
+                <p className="text-[11px] font-mono text-amber-400 text-center">
+                  {barbellCalc.remainder.toFixed(2)}kg remaining with standard plates
+                </p>
               )}
             </div>
-          </div>
 
-          {/* Text Plate Summary */}
-          {plates.length > 0 && (
-            <div className="flex flex-wrap gap-2 justify-center pt-1">
-              {plates.map((p, idx) => (
-                <span
-                  key={idx}
-                  className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-mono font-bold text-zinc-200"
+            {/* Barbell Footer Actions */}
+            <div className="flex items-center gap-2 pt-2 border-t border-zinc-800">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onClose}
+                className="flex-1 bg-zinc-900 border-zinc-800 text-zinc-300 hover:bg-zinc-800 h-9 rounded-xl text-xs"
+              >
+                Close
+              </Button>
+              {onApplyWeight && (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    onApplyWeight(targetWeight);
+                    onClose();
+                  }}
+                  className="flex-1 bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 font-semibold h-9 rounded-xl text-xs gap-1.5"
                 >
-                  {p.count}× <span className="text-emerald-400">{p.weight}kg</span>
-                </span>
+                  <Check className="h-3.5 w-3.5" />
+                  <span>Apply {targetWeight}kg</span>
+                </Button>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            {/* Dumbbell Weight Input & Single/Pair Toggle */}
+            <div className="flex items-end justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                <label className="text-[11px] font-mono font-medium text-zinc-400 block mb-1">
+                  PER DUMBBELL (KG)
+                </label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  value={perDumbbellWeight || ''}
+                  onChange={e => setPerDumbbellWeight(parseFloat(e.target.value) || 0)}
+                  className="w-full h-11 bg-zinc-900 border border-zinc-800 rounded-xl px-3 font-mono font-bold text-xl text-zinc-100 text-center focus-visible:outline-none focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/60"
+                />
+              </div>
+
+              <div className="shrink-0">
+                <label className="text-[11px] font-mono font-medium text-zinc-400 block mb-1">
+                  COUNT
+                </label>
+                <div className="flex items-center gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800 h-11">
+                  {([1, 2] as const).map(cnt => (
+                    <button
+                      key={cnt}
+                      type="button"
+                      onClick={() => setDumbbellCount(cnt)}
+                      className={`px-3 h-full rounded-lg text-xs font-mono font-bold transition-colors cursor-pointer touch-manipulation ${
+                        dumbbellCount === cnt
+                          ? 'bg-emerald-900 border border-emerald-700 text-emerald-100'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      {cnt === 1 ? '1×' : '2× Pair'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Dumbbell Quick Presets */}
+            <div className="flex flex-wrap gap-1.5">
+              {DUMBBELL_PRESETS.map(weight => (
+                <button
+                  key={weight}
+                  type="button"
+                  onClick={() => setPerDumbbellWeight(weight)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border transition-colors cursor-pointer touch-manipulation ${
+                    perDumbbellWeight === weight
+                      ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
+                      : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:border-zinc-700 hover:text-zinc-200'
+                  }`}
+                >
+                  {weight}kg
+                </button>
               ))}
             </div>
-          )}
 
-          {remainder > 0 && (
-            <p className="text-[11px] font-mono text-amber-400 text-center">
-              ⚠️ {remainder.toFixed(2)}kg remaining (cannot be matched cleanly with standard plates)
-            </p>
-          )}
-        </div>
+            {/* Adjustable Handle Selector */}
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-[11px] font-mono text-zinc-400">DUMBBELL TYPE</span>
+              <div className="flex items-center gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
+                {[
+                  { value: 0, label: 'Fixed' },
+                  { value: 2, label: '2kg Bar' },
+                  { value: 2.5, label: '2.5kg Bar' },
+                ].map(opt => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setDbHandleWeight(opt.value)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-medium transition-colors cursor-pointer touch-manipulation ${
+                      dbHandleWeight === opt.value
+                        ? 'bg-emerald-900 border border-emerald-700 text-emerald-100'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-        {/* Footer Actions */}
-        <div className="flex items-center gap-2 pt-2 border-t border-zinc-800">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            className="flex-1 bg-zinc-900 border-zinc-800 text-zinc-300 hover:bg-zinc-800"
-          >
-            Close
-          </Button>
+            {/* Dumbbell Breakdown Card */}
+            <div className="bg-zinc-900/90 rounded-2xl border border-zinc-800/80 p-3.5 space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <div className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800/80 text-center">
+                  <p className="text-[10px] font-mono uppercase text-zinc-500">Per Hand</p>
+                  <p className="text-base font-mono font-bold text-zinc-100 mt-0.5">
+                    {perDumbbellWeight}kg
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800/80 text-center">
+                  <p className="text-[10px] font-mono uppercase text-zinc-500">
+                    {dumbbellCount === 2 ? 'Total (Pair)' : 'Total (Single)'}
+                  </p>
+                  <p className="text-base font-mono font-bold text-emerald-400 mt-0.5">
+                    {totalDumbbellLoad}kg
+                  </p>
+                </div>
+              </div>
 
-          {onApplyWeight && (
-            <Button
-              type="button"
-              onClick={() => {
-                onApplyWeight(targetWeight);
-                onClose();
-              }}
-              className="flex-1 bg-emerald-600 text-white hover:bg-emerald-500 font-bold gap-1.5"
-            >
-              <Check className="h-4 w-4" />
-              <span>Apply {targetWeight}kg</span>
-            </Button>
-          )}
-        </div>
+              {dbHandleWeight > 0 && (
+                <>
+                  <div className="flex items-center justify-between text-xs font-mono pt-1">
+                    <span className="text-zinc-400">PLATES / SIDE (1 DB)</span>
+                    <span className="text-emerald-400 font-bold">
+                      {dbCalc.plates.length > 0
+                        ? `${((dbCalc.totalCalculated - dbHandleWeight) / 2).toFixed(2)}kg / side`
+                        : 'Handle only'}
+                    </span>
+                  </div>
+
+                  {dbCalc.plates.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5 justify-center">
+                      {dbCalc.plates.map((p, idx) => (
+                        <span
+                          key={idx}
+                          className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-mono font-semibold text-zinc-200"
+                        >
+                          {p.count}× <span className="text-emerald-400">{p.weight}kg</span>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-zinc-500 font-mono text-center py-1">
+                      Empty handle ({dbHandleWeight}kg)
+                    </p>
+                  )}
+
+                  {dbCalc.remainder > 0 && (
+                    <p className="text-[11px] font-mono text-amber-400 text-center">
+                      {dbCalc.remainder.toFixed(2)}kg remaining with standard plates
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Dumbbell Footer Actions */}
+            <div className="flex items-center gap-2 pt-2 border-t border-zinc-800">
+              {onApplyWeight ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      onApplyWeight(perDumbbellWeight);
+                      onClose();
+                    }}
+                    className="flex-1 bg-zinc-900 border-zinc-700 text-zinc-200 hover:bg-zinc-800 hover:text-emerald-300 font-medium h-9 rounded-xl text-xs gap-1"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    <span>Per DB ({perDumbbellWeight}kg)</span>
+                  </Button>
+                  {dumbbellCount === 2 && (
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        onApplyWeight(totalDumbbellLoad);
+                        onClose();
+                      }}
+                      className="flex-1 bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 font-semibold h-9 rounded-xl text-xs gap-1"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      <span>Total ({totalDumbbellLoad}kg)</span>
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onClose}
+                  className="w-full bg-zinc-900 border-zinc-800 text-zinc-300 hover:bg-zinc-800 h-9 rounded-xl text-xs"
+                >
+                  Close
+                </Button>
+              )}
+            </div>
+          </>
+        )}
       </div>
-    </div>
+    </Modal>
   );
 }

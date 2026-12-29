@@ -22,8 +22,9 @@ export class ProgressionController {
   })
   async getOverviewProgress(
     @CurrentUser('id') userId: string,
+    @CurrentUser('timezone') timezone: string | null,
   ): Promise<ProgressOverviewDto> {
-    return this.progressionService.getOverviewProgress(userId);
+    return this.progressionService.getOverviewProgress(userId, timezone);
   }
 
   @Get('exercise/:exerciseId')

@@ -193,39 +193,88 @@ export default function ProgressPage() {
             </div>
 
             {/* 4-Week Activity Heatmap */}
-            <div className="space-y-1.5 pt-1">
-              <span className="text-[10px] font-mono uppercase text-zinc-500 font-semibold block">
-                Last 4 Weeks Activity (Mon – Sun)
-              </span>
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[10px] font-mono uppercase text-zinc-500 font-semibold">
+                  Last 4 Weeks Activity (Mon – Sun)
+                </span>
+                <div className="flex items-center gap-2.5 text-[10px] text-zinc-400">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    Done
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
+                    Partial
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 rounded-full bg-purple-400" />
+                    Rest
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                    Skip
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+                    Miss
+                  </span>
+                </div>
+              </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {(overview?.consistency?.weeklyHistory || []).map((w, wIdx) => (
-                  <div
-                    key={wIdx}
-                    className="p-2 rounded-lg bg-zinc-950/60 border border-zinc-800/60 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400">
-                      <span>{w.weekLabel}</span>
-                      <span className="text-zinc-200 font-bold">{w.completedCount}d</span>
-                    </div>
+                {(overview?.consistency?.weeklyHistory || []).map((w, wIdx) => {
+                  const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                  const STATUS_BAR_STYLES: Record<string, { bar: string; label: string }> = {
+                    COMPLETED: {
+                      bar: 'bg-emerald-500 shadow-sm shadow-emerald-500/40',
+                      label: 'Done',
+                    },
+                    PARTIALLY_COMPLETED: {
+                      bar: 'bg-sky-500 shadow-sm shadow-sky-500/40',
+                      label: 'Partial',
+                    },
+                    REST: {
+                      bar: 'bg-purple-400 shadow-sm shadow-purple-400/30',
+                      label: 'Rest Day',
+                    },
+                    SKIPPED: {
+                      bar: 'bg-amber-400 shadow-sm shadow-amber-400/30',
+                      label: 'Skipped',
+                    },
+                    NOT_WORKED_OUT: {
+                      bar: 'bg-rose-400 shadow-sm shadow-rose-400/30',
+                      label: 'Missed',
+                    },
+                  };
 
-                    <div className="flex items-center justify-between gap-1">
-                      {[1, 2, 3, 4, 5, 6, 7].map(day => {
-                        const isActive = w.daysActive.includes(day);
-                        return (
-                          <div
-                            key={day}
-                            className={`h-2 flex-1 rounded-sm ${
-                              isActive
-                                ? 'bg-emerald-500 shadow-sm shadow-emerald-500/50'
-                                : 'bg-zinc-800'
-                            }`}
-                            title={`Day ${day}: ${isActive ? 'Completed' : 'Rest'}`}
-                          />
-                        );
-                      })}
+                  return (
+                    <div
+                      key={wIdx}
+                      className="p-2 rounded-lg bg-zinc-950/60 border border-zinc-800/60 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400">
+                        <span>{w.weekLabel}</span>
+                        <span className="text-zinc-200 font-bold">{w.completedCount}d</span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-1">
+                        {[1, 2, 3, 4, 5, 6, 7].map(day => {
+                          const status =
+                            w.dayStatuses?.[day] ||
+                            (w.daysActive.includes(day) ? 'COMPLETED' : null);
+                          const style = status ? STATUS_BAR_STYLES[status] : null;
+                          return (
+                            <div
+                              key={day}
+                              className={`h-2 flex-1 rounded-sm ${style ? style.bar : 'bg-zinc-800'}`}
+                              title={`${DAY_LABELS[day - 1]}: ${style ? style.label : 'No log'}`}
+                            />
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>

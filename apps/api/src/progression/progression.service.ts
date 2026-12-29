@@ -289,47 +289,141 @@ export class ProgressionService {
     };
   }
 
+  private formatDateInTimezone(date: Date, timezone?: string | null): string {
+    try {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: timezone || 'UTC',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(date);
+    } catch {
+      return date.toISOString().slice(0, 10);
+    }
+  }
+
+  private getSessionDateKey(
+    session: {
+      calendarDate?: string | null;
+      endedAt?: Date | null;
+      startedAt?: Date | null;
+      createdAt: Date;
+    },
+    timezone?: string | null,
+  ): string {
+    if (
+      session.calendarDate &&
+      /^\d{4}-\d{2}-\d{2}$/.test(session.calendarDate)
+    ) {
+      return session.calendarDate;
+    }
+    const refDate = session.endedAt || session.startedAt || session.createdAt;
+    return this.formatDateInTimezone(new Date(refDate), timezone);
+  }
+
+  private shiftDateKey(dateKey: string, deltaDays: number): string {
+    const [y, m, d] = dateKey.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+    return dt.toISOString().slice(0, 10);
+  }
+
   /**
    * Get overview progress across Workout Consistency, Strength History, and Exercises
    */
-  async getOverviewProgress(userId: string): Promise<ProgressOverviewDto> {
+  async getOverviewProgress(
+    userId: string,
+    timezone?: string | null,
+  ): Promise<ProgressOverviewDto> {
     const now = new Date();
-    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const todayKey = this.formatDateInTimezone(now, timezone);
+    const [ty, tm, td] = todayKey.split('-').map(Number);
+    const todayDow = new Date(Date.UTC(ty, tm - 1, td)).getUTCDay(); // 0=Sun..6=Sat
+    const daysSinceMonday = todayDow === 0 ? 6 : todayDow - 1;
+    const currentWeekMondayKey = this.shiftDateKey(todayKey, -daysSinceMonday);
+    const heatmapStartKey = this.shiftDateKey(currentWeekMondayKey, -21); // 4 full Mon-Sun weeks
+    const thirtyDaysAgoKey = this.shiftDateKey(todayKey, -29);
+    const heatmapQueryStart = new Date(
+      now.getTime() - 35 * 24 * 60 * 60 * 1000,
+    );
 
-    const [totalCompleted, recentSessions] = await Promise.all([
-      this.prisma.workoutSession.count({
-        where: { userId, status: WorkoutSessionStatus.COMPLETED },
-      }),
-      this.prisma.workoutSession.findMany({
-        where: { userId, status: WorkoutSessionStatus.COMPLETED },
-        orderBy: { startedAt: 'desc' },
-        take: 30,
-        include: {
-          exerciseLogs: {
-            include: {
-              exercise: true,
-              setLogs: {
-                orderBy: { setNumber: 'asc' },
+    const [totalCompleted, recentCompletedSessions, recentAllStatusSessions] =
+      await Promise.all([
+        this.prisma.workoutSession.count({
+          where: {
+            userId,
+            status: {
+              in: [
+                WorkoutSessionStatus.COMPLETED,
+                WorkoutSessionStatus.PARTIALLY_COMPLETED,
+              ],
+            },
+          },
+        }),
+        this.prisma.workoutSession.findMany({
+          where: {
+            userId,
+            status: {
+              in: [
+                WorkoutSessionStatus.COMPLETED,
+                WorkoutSessionStatus.PARTIALLY_COMPLETED,
+              ],
+            },
+          },
+          orderBy: { startedAt: 'desc' },
+          take: 30,
+          include: {
+            exerciseLogs: {
+              include: {
+                exercise: true,
+                setLogs: {
+                  orderBy: { setNumber: 'asc' },
+                },
               },
             },
           },
-        },
-      }),
-    ]);
+        }),
+        this.prisma.workoutSession.findMany({
+          where: {
+            userId,
+            status: { not: WorkoutSessionStatus.IN_PROGRESS },
+            OR: [
+              { calendarDate: { gte: heatmapStartKey } },
+              { startedAt: { gte: heatmapQueryStart } },
+              { endedAt: { gte: heatmapQueryStart } },
+            ],
+          },
+          orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+          select: {
+            status: true,
+            calendarDate: true,
+            startedAt: true,
+            endedAt: true,
+            createdAt: true,
+          },
+        }),
+      ]);
 
-    // Workouts count in intervals
+    const recentSessions = recentCompletedSessions;
+
+    // Map each calendar date (YYYY-MM-DD) to its most recent status
+    const statusByDate = new Map<string, string>();
+    for (const s of recentAllStatusSessions) {
+      const key = this.getSessionDateKey(s, timezone);
+      if (!statusByDate.has(key)) {
+        statusByDate.set(key, s.status);
+      }
+    }
+
+    // Workouts count in intervals (calendar-aligned)
     let workoutsThisWeek = 0;
     let workoutsThisMonth = 0;
     let totalVolumeAllTime = 0;
     const uniqueExerciseIds = new Set<string>();
 
     for (const sess of recentSessions) {
-      const sessDate = sess.startedAt
-        ? new Date(sess.startedAt)
-        : new Date(sess.createdAt);
-      if (sessDate >= sevenDaysAgo) workoutsThisWeek++;
-      if (sessDate >= thirtyDaysAgo) workoutsThisMonth++;
+      const key = this.getSessionDateKey(sess, timezone);
+      if (key >= currentWeekMondayKey && key <= todayKey) workoutsThisWeek++;
+      if (key >= thirtyDaysAgoKey) workoutsThisMonth++;
 
       for (const el of sess.exerciseLogs) {
         uniqueExerciseIds.add(el.exerciseId);
@@ -341,39 +435,56 @@ export class ProgressionService {
       }
     }
 
-    // Weekly consistency heatmap (last 4 weeks)
+    // Weekly consistency heatmap (4 exact Mon-Sun calendar weeks)
     const weeklyHistory: {
       weekLabel: string;
       completedCount: number;
       daysActive: number[];
+      dayStatuses: Record<
+        number,
+        | 'COMPLETED'
+        | 'PARTIALLY_COMPLETED'
+        | 'SKIPPED'
+        | 'REST'
+        | 'NOT_WORKED_OUT'
+      >;
     }[] = [];
+
     for (let w = 0; w < 4; w++) {
-      const weekStart = new Date(
-        now.getTime() - (w * 7 + 6) * 24 * 60 * 60 * 1000,
-      );
-      const weekEnd = new Date(now.getTime() - w * 7 * 24 * 60 * 60 * 1000);
+      const weekMondayKey = this.shiftDateKey(currentWeekMondayKey, -w * 7);
+      const daysActive: number[] = [];
+      const dayStatuses: Record<
+        number,
+        | 'COMPLETED'
+        | 'PARTIALLY_COMPLETED'
+        | 'SKIPPED'
+        | 'REST'
+        | 'NOT_WORKED_OUT'
+      > = {};
 
-      const weekSessions = recentSessions.filter((s) => {
-        const d = s.startedAt ? new Date(s.startedAt) : new Date(s.createdAt);
-        return d >= weekStart && d <= weekEnd;
-      });
-
-      const daysActive = Array.from(
-        new Set(
-          weekSessions.map((s) => {
-            const d = s.startedAt
-              ? new Date(s.startedAt)
-              : new Date(s.createdAt);
-            const day = d.getDay();
-            return day === 0 ? 7 : day; // 1 (Mon) to 7 (Sun)
-          }),
-        ),
-      );
+      for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
+        const dayKey = this.shiftDateKey(weekMondayKey, dayOffset);
+        const dayNum = dayOffset + 1; // 1 (Mon) to 7 (Sun)
+        const status = statusByDate.get(dayKey);
+        if (
+          status === 'COMPLETED' ||
+          status === 'PARTIALLY_COMPLETED' ||
+          status === 'SKIPPED' ||
+          status === 'REST' ||
+          status === 'NOT_WORKED_OUT'
+        ) {
+          dayStatuses[dayNum] = status;
+          if (status === 'COMPLETED' || status === 'PARTIALLY_COMPLETED') {
+            daysActive.push(dayNum);
+          }
+        }
+      }
 
       weeklyHistory.push({
-        weekLabel: w === 0 ? 'This Week' : `${w}w ago`,
-        completedCount: weekSessions.length,
+        weekLabel: w === 0 ? 'This Week' : w === 1 ? 'Last Week' : `${w}w ago`,
+        completedCount: daysActive.length,
         daysActive,
+        dayStatuses,
       });
     }
 
