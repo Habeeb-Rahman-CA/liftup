@@ -111,11 +111,26 @@ export function getStoredRefreshToken(): string | undefined {
 }
 
 export function clearAuthStorage() {
+  const isProd = process.env.NODE_ENV === 'production';
   try {
+    deleteCookie(TOKEN_COOKIE_KEY, { path: '/', sameSite: 'lax', secure: isProd });
+    deleteCookie(REFRESH_COOKIE_KEY, { path: '/', sameSite: 'lax', secure: isProd });
     deleteCookie(TOKEN_COOKIE_KEY, { path: '/' });
     deleteCookie(REFRESH_COOKIE_KEY, { path: '/' });
   } catch {
     // Ignore cookie delete errors
+  }
+
+  if (typeof document !== 'undefined') {
+    try {
+      const secureFlag = isProd ? '; Secure' : '';
+      document.cookie = `${TOKEN_COOKIE_KEY}=; Path=/; Max-Age=0; SameSite=Lax${secureFlag}`;
+      document.cookie = `${REFRESH_COOKIE_KEY}=; Path=/; Max-Age=0; SameSite=Lax${secureFlag}`;
+      document.cookie = `${TOKEN_COOKIE_KEY}=; Path=/; Max-Age=0`;
+      document.cookie = `${REFRESH_COOKIE_KEY}=; Path=/; Max-Age=0`;
+    } catch {
+      // Ignore document.cookie errors
+    }
   }
 
   if (typeof window !== 'undefined') {
@@ -130,24 +145,34 @@ export function clearAuthStorage() {
 }
 
 /**
- * Decode JWT exp payload client-side to detect tokens that are expired or expiring soon.
+ * Safely decode a JWT payload (handles base64url without '=' padding).
  */
-export function isTokenExpiringSoon(token: string, bufferSeconds = 300): boolean {
+export function decodeJwtPayload<T = Record<string, unknown>>(token: string): T | null {
   try {
     const parts = token.split('.');
-    if (parts.length !== 3) return true;
-    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    if (parts.length !== 3) return null;
+    const base64Url = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padLength = (4 - (base64Url.length % 4)) % 4;
+    const padded = base64Url + '='.repeat(padLength);
     const jsonPayload = decodeURIComponent(
-      atob(base64)
+      atob(padded)
         .split('')
         .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
         .join(''),
     );
-    const payload = JSON.parse(jsonPayload) as { exp?: number };
-    if (!payload.exp) return false;
-    const nowSeconds = Math.floor(Date.now() / 1000);
-    return payload.exp - nowSeconds <= bufferSeconds;
+    return JSON.parse(jsonPayload) as T;
   } catch {
-    return true;
+    return null;
   }
+}
+
+/**
+ * Decode JWT exp payload client-side to detect tokens that are expired or expiring soon.
+ */
+export function isTokenExpiringSoon(token: string, bufferSeconds = 300): boolean {
+  const payload = decodeJwtPayload<{ exp?: number }>(token);
+  if (!payload) return true;
+  if (!payload.exp) return false;
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  return payload.exp - nowSeconds <= bufferSeconds;
 }

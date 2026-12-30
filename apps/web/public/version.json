@@ -1,11 +1,10 @@
 {
-  "version": "1.5.2",
-  "releasedAt": "2026-12-29",
-  "title": "Dashboard Loading Fix, Dumbbell Calculator & Report Fixes",
+  "version": "1.5.3",
+  "releasedAt": "2026-12-30",
+  "title": "Session Recovery & Login Loop Fix",
   "notes": [
-    "Fixed a service worker cache bug that could leave the Dashboard stuck loading in production",
-    "Added Dumbbell mode (fixed and adjustable) to the Weight Calculator and Bodyweight (BW) display for 0 kg sets",
-    "Fixed Progress weekly activity alignment to Monday-Sunday weeks and added colors for Rest, Skipped, and Missed days",
-    "Removed the automatic rest timer popup after completing sets"
+    "Fixed an infinite Dashboard loading loop when an access token expired in the PWA",
+    "Fixed JWT decoding for tokens without base64 padding",
+    "Improved cookie cleanup on session expiry so signing back in always works cleanly"
   ]
 }

@@ -133,7 +133,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!authLoading && !user) {
-      router.replace('/login');
+      router.replace('/login?reason=session_expired');
     }
   }, [user, authLoading, router]);
 

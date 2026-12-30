@@ -12,6 +12,7 @@ import {
   getCachedUser,
   setCachedUser,
   isTokenExpiringSoon,
+  decodeJwtPayload,
 } from '@/lib/api-client';
 
 interface AuthContextType {
@@ -84,30 +85,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Initial auth bootstrap (instant hydration from cache + background verification)
   useEffect(() => {
     const decodeFallbackUser = (jwt: string): UserProfile | null => {
-      try {
-        const parts = jwt.split('.');
-        if (parts.length !== 3) return null;
-        const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-        const payload = JSON.parse(atob(base64)) as {
-          sub?: string;
-          email?: string;
-          role?: 'USER' | 'ADMIN';
-        };
-        if (!payload.sub || !payload.email) return null;
-        const now = new Date().toISOString();
-        return {
-          id: payload.sub,
-          email: payload.email,
-          name: null,
-          avatar: null,
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-          role: payload.role || 'USER',
-          createdAt: now,
-          updatedAt: now,
-        };
-      } catch {
-        return null;
-      }
+      const payload = decodeJwtPayload<{
+        sub?: string;
+        email?: string;
+        role?: 'USER' | 'ADMIN';
+      }>(jwt);
+      if (!payload?.sub || !payload?.email) return null;
+      const now = new Date().toISOString();
+      return {
+        id: payload.sub,
+        email: payload.email,
+        name: null,
+        avatar: null,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+        role: payload.role || 'USER',
+        createdAt: now,
+        updatedAt: now,
+      };
     };
 
     const initAuth = async () => {
@@ -172,7 +166,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           clearAuthStorage();
           setToken(null);
           setUser(null);
+          setLoading(false);
+          return;
         }
+      } else if (storedToken) {
+        // Access token existed (likely expired/invalid) and there is no refresh token: clear stale session
+        clearAuthStorage();
+        setToken(null);
+        setUser(null);
       }
 
       setLoading(false);
@@ -229,6 +230,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCachedUser(profile);
     setToken(tokens.accessToken);
     setUser(profile);
+    setLoading(false);
   };
 
   const postAuthWithRetry = async (
