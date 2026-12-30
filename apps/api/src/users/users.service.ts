@@ -37,6 +37,32 @@ export class UsersService {
     return this.mapToUserProfile(user);
   }
 
+  async deleteAccount(
+    userId: string,
+  ): Promise<{ success: boolean; message: string }> {
+    const existing = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('User account not found');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      // Remove sessions and schedules first so custom exercises with Restrict FKs delete cleanly
+      await tx.workoutSession.deleteMany({ where: { userId } });
+      await tx.workoutSchedule.deleteMany({ where: { userId } });
+      await tx.exercise.deleteMany({ where: { userId } });
+      await tx.user.delete({ where: { id: userId } });
+    });
+
+    return {
+      success: true,
+      message: 'Account and all associated data have been permanently deleted.',
+    };
+  }
+
   private mapToUserProfile(user: {
     id: string;
     email: string;

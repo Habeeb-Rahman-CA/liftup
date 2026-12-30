@@ -144,48 +144,37 @@ export default function DashboardPage() {
 
   if (authLoading || (loadingSchedule && !todayData) || !user) {
     return (
-      <main className="flex-1 p-3.5 sm:p-8 max-w-4xl mx-auto w-full space-y-4 sm:space-y-6 pb-32 sm:pb-20 animate-pulse">
+      <main className="flex-1 flex flex-col p-3.5 sm:p-8 max-w-4xl mx-auto w-full gap-4 sm:gap-5 pb-24 sm:pb-10 animate-pulse">
         {/* Header Skeleton */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-2">
-            <div className="h-7 w-48 bg-zinc-800/80 rounded-xl" />
-            <div className="h-4 w-64 bg-zinc-900 rounded-lg" />
+            <div className="h-7 w-40 bg-zinc-800/80 rounded-xl" />
+            <div className="h-4 w-60 bg-zinc-900 rounded-lg" />
           </div>
-          <div className="h-6 w-24 bg-zinc-900 rounded-full" />
         </div>
 
-        {/* Spotlight Card Skeleton */}
-        <div className="rounded-2xl bg-zinc-900/80 border border-zinc-800 p-5 space-y-4">
+        {/* Full-Height Spotlight Card Skeleton */}
+        <div className="flex-1 rounded-2xl bg-zinc-900/80 border border-zinc-800 p-5 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <div className="h-4 w-32 bg-zinc-800 rounded-md" />
             <div className="h-5 w-20 bg-zinc-800 rounded-full" />
           </div>
           <div className="space-y-2">
-            <div className="h-6 w-40 bg-zinc-800 rounded-lg" />
+            <div className="h-7 w-44 bg-zinc-800 rounded-lg" />
             <div className="h-4 w-full max-w-md bg-zinc-800/60 rounded-md" />
           </div>
-          <div className="pt-3 border-t border-zinc-800/80 grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {[1, 2, 3, 4].map(i => (
-              <div key={i} className="h-10 bg-zinc-950/80 rounded-xl border border-zinc-800/60" />
+          <div className="pt-3 border-t border-zinc-800/80 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {[1, 2, 3, 4, 5, 6].map(i => (
+              <div key={i} className="h-11 bg-zinc-950/80 rounded-xl border border-zinc-800/60" />
             ))}
           </div>
-        </div>
-
-        {/* Stat Cards Grid Skeleton */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {[1, 2, 3].map(i => (
-            <div
-              key={i}
-              className="h-24 rounded-2xl bg-zinc-900/60 border border-zinc-800/80 p-4 space-y-2"
-            />
-          ))}
         </div>
       </main>
     );
   }
 
   return (
-    <main className="flex-1 p-3.5 sm:p-8 max-w-4xl mx-auto w-full space-y-4 sm:space-y-6 pb-32 sm:pb-20">
+    <main className="flex-1 flex flex-col p-3.5 sm:p-8 max-w-4xl mx-auto w-full gap-4 sm:gap-5 pb-24 sm:pb-10">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -216,7 +205,7 @@ export default function DashboardPage() {
       )}
 
       {/* TODAY'S WORKOUT */}
-      <div className="rounded-2xl bg-gradient-to-br from-emerald-950/50 via-zinc-900 to-zinc-950 border border-emerald-900/60 p-4 sm:p-5 relative overflow-hidden">
+      <div className="flex-1 flex flex-col rounded-2xl bg-gradient-to-br from-emerald-950/50 via-zinc-900 to-zinc-950 border border-emerald-900/60 p-4 sm:p-6 relative overflow-hidden">
         <div className="flex items-center justify-between gap-1.5 sm:gap-2 mb-2.5 sm:mb-3">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-emerald-400 truncate">
@@ -557,20 +546,20 @@ export default function DashboardPage() {
             {!effectiveToday.isRestDay && (effectiveToday.exercises?.length || 0) > 0 && (
               <div className="pt-2 border-t border-zinc-800/80">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
-                  {effectiveToday.exercises!.slice(0, 4).map((ex, idx) => (
+                  {effectiveToday.exercises!.map((ex, idx) => (
                     <div
                       key={ex.id}
-                      className="flex items-center justify-between p-2 rounded-lg bg-zinc-950/80 border border-zinc-800/80 text-xs"
+                      className="flex items-center justify-between p-2.5 rounded-xl bg-zinc-950/80 border border-zinc-800/80 text-xs"
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="flex h-5 w-5 items-center justify-center rounded bg-zinc-900 text-zinc-400 font-mono text-[10px] shrink-0">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-zinc-900 text-zinc-400 font-mono text-[10px] shrink-0">
                           {idx + 1}
                         </span>
-                        <span className="font-medium text-zinc-200 truncate text-[11px]">
+                        <span className="font-medium text-zinc-200 truncate text-xs">
                           {ex.exercise?.name}
                         </span>
                       </div>
-                      <span className="text-[10px] text-emerald-400 font-mono shrink-0 ml-2">
+                      <span className="text-[11px] text-emerald-400 font-mono shrink-0 ml-2">
                         {ex.exercise?.trackingType === 'TIME'
                           ? `${ex.targetSets} × ${formatDuration(
                               ex.targetDurationSeconds ?? ex.exercise?.defaultDurationSeconds ?? 60,
@@ -579,12 +568,6 @@ export default function DashboardPage() {
                       </span>
                     </div>
                   ))}
-                  {(effectiveToday.exercises?.length || 0) > 4 && (
-                    <div className="sm:col-span-2 text-center text-[10px] text-zinc-500 pt-0.5">
-                      + {(effectiveToday.exercises?.length || 0) - 4} more exercises in today&apos;s
-                      routine
-                    </div>
-                  )}
                 </div>
               </div>
             )}

@@ -1,4 +1,13 @@
-import { Controller, Get, Patch, Body, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Patch,
+  Delete,
+  Body,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
@@ -33,5 +42,17 @@ export class UsersController {
     @Body() dto: UpdateProfileDto,
   ): Promise<UserProfile> {
     return this.usersService.updateProfile(userId, dto);
+  }
+
+  @Delete('me')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Permanently delete current user account and all data',
+  })
+  @SwaggerApiResponse({ status: 200, description: 'User account deleted' })
+  async deleteAccount(
+    @CurrentUser('id') userId: string,
+  ): Promise<{ success: boolean; message: string }> {
+    return this.usersService.deleteAccount(userId);
   }
 }

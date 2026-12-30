@@ -14,6 +14,7 @@ import {
   isTokenExpiringSoon,
   decodeJwtPayload,
 } from '@/lib/api-client';
+import { apiUrl } from '@/lib/runtime';
 
 interface AuthContextType {
   user: UserProfile | null;
@@ -42,7 +43,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const timeoutId = setTimeout(() => controller.abort(), 25000);
 
     try {
-      const res = await fetch('/api/v1/auth/me', {
+      const res = await fetch(apiUrl('/api/v1/auth/me'), {
         headers: {
           Authorization: `Bearer ${authToken}`,
         },
@@ -242,7 +243,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
-        const res = await fetch(url, {
+        const res = await fetch(apiUrl(url), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -316,7 +317,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     if (currentToken) {
       try {
-        await fetch('/api/v1/auth/logout', {
+        await fetch(apiUrl('/api/v1/auth/logout'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

@@ -9,6 +9,7 @@ import { ActiveWorkoutBar } from '@/components/layout/active-workout-bar';
 import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register';
 import { OfflineSyncIndicator } from '@/components/pwa/offline-sync-indicator';
 import { PwaInstallBanner } from '@/components/pwa/pwa-install-banner';
+import { CapacitorBridge } from '@/components/native/capacitor-bridge';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -123,6 +124,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <ServiceWorkerRegister />
             <OfflineSyncIndicator />
             <PwaInstallBanner />
+            <CapacitorBridge />
           </ActiveWorkoutProvider>
         </AuthProvider>
       </body>

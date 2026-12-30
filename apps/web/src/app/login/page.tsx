@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
+import { apiUrl } from '@/lib/runtime';
 import { Button, Input, Label, Checkbox } from '@/components/ui';
 import { Lock, Mail, Eye, EyeOff, AlertCircle, Loader2, Clock } from 'lucide-react';
 
@@ -24,7 +25,7 @@ function LoginFormContent() {
 
   useEffect(() => {
     // Proactively wake up backend (Render cold-start) while user enters credentials
-    fetch('/api/v1/health/ping', { cache: 'no-store' }).catch(() => {});
+    fetch(apiUrl('/api/v1/health/ping'), { cache: 'no-store' }).catch(() => {});
 
     try {
       const savedEmail = localStorage.getItem('liftup_remembered_email');

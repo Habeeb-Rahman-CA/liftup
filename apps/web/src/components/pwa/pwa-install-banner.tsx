@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Download, X, Smartphone, Zap, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { isNativeApp } from '@/lib/runtime';
 
 export function PwaInstallBanner() {
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
@@ -10,8 +11,9 @@ export function PwaInstallBanner() {
   const [isStandalone, setIsStandalone] = useState(false);
 
   useEffect(() => {
-    // Check if running as installed PWA / standalone mode
+    // Check if running as installed PWA / standalone mode or inside Capacitor native shell
     const isStandaloneMode =
+      isNativeApp() ||
       window.matchMedia('(display-mode: standalone)').matches ||
       (navigator as any).standalone ||
       document.referrer.includes('android-app://');

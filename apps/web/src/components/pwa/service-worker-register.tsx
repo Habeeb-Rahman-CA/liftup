@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Sparkles, RefreshCw, X } from 'lucide-react';
 import { APP_VERSION, fetchLatestRelease, isNewerVersion, type ReleaseInfo } from '@/lib/version';
+import { isNativeApp } from '@/lib/runtime';
 
 const VERSION_CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 
@@ -34,7 +35,7 @@ export function ServiceWorkerRegister() {
   }, []);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || isNativeApp()) return;
 
     let refreshing = false;
     const handleControllerChange = () => {

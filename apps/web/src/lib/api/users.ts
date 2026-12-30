@@ -12,4 +12,10 @@ export const usersApi = {
       body: JSON.stringify(payload),
     });
   },
+
+  deleteAccount(): Promise<{ success: boolean; message: string }> {
+    return requestJson('/api/v1/users/me', 'Failed to delete account', {
+      method: 'DELETE',
+    });
+  },
 };

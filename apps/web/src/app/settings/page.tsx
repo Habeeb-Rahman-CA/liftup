@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
-import { usersApi, notificationsApi } from '@/lib/api-client';
+import { usersApi, notificationsApi, clearAuthStorage } from '@/lib/api-client';
+import { offlineDB } from '@/lib/offline-db';
 import {
   getPushSupportInfo,
   getCurrentPushSubscription,
@@ -11,6 +13,8 @@ import {
   unsubscribeBrowserFromPush,
   type PushSupportInfo,
 } from '@/lib/push-notifications';
+import { isNativeApp } from '@/lib/runtime';
+import { syncNativeDailyReminder, sendNativeTestNotification } from '@/lib/native-notifications';
 import {
   Button,
   Input,
@@ -19,6 +23,7 @@ import {
   SwitchCard,
   ErrorBanner,
   EditButton,
+  ConfirmDialog,
   UserAvatar,
   AVATAR_COLORS,
   resolveAvatarColor,
@@ -34,6 +39,11 @@ import {
   Send,
   Smartphone,
   CheckCircle2,
+  Shield,
+  FileText,
+  Trash2,
+  ChevronRight,
+  AlertTriangle,
 } from 'lucide-react';
 import type { NotificationPreferenceDto } from '@liftup/types';
 
@@ -66,6 +76,11 @@ export default function SettingsPage() {
   const [notifError, setNotifError] = useState<string | null>(null);
   const [notifSuccess, setNotifSuccess] = useState<string | null>(null);
 
+  // Delete Account state
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   useEffect(() => {
     if (!authLoading && !user) {
       router.replace('/login');
@@ -80,15 +95,25 @@ export default function SettingsPage() {
   }, [user]);
 
   const loadNotificationState = useCallback(async () => {
-    setPushSupport(getPushSupportInfo());
+    const native = isNativeApp();
+    if (native) {
+      setPushSupport({
+        supported: true,
+        isIOS: false,
+        isStandalone: true,
+        permission: 'granted',
+      });
+    } else {
+      setPushSupport(getPushSupportInfo());
+    }
     try {
       const [prefs, browserSub] = await Promise.all([
         notificationsApi.getPreferences(),
-        getCurrentPushSubscription().catch(() => null),
+        native ? Promise.resolve(null) : getCurrentPushSubscription().catch(() => null),
       ]);
       setNotifPrefs(prefs);
       setReminderTime(prefs.workoutReminderTime || '07:30');
-      setIsDeviceSubscribed(Boolean(browserSub));
+      setIsDeviceSubscribed(native ? Boolean(prefs.enabled) : Boolean(browserSub));
     } catch (err: any) {
       setNotifError(err.message || 'Failed to load notification settings');
     } finally {
@@ -146,6 +171,22 @@ export default function SettingsPage() {
     setNotifSuccess(null);
 
     try {
+      if (isNativeApp()) {
+        await syncNativeDailyReminder(enable, reminderTime);
+        const updatedPrefs = await notificationsApi.updatePreferences({
+          enabled: enable,
+          workoutReminderEnabled: enable,
+        });
+        setNotifPrefs(updatedPrefs);
+        setIsDeviceSubscribed(enable);
+        showTempNotifSuccess(
+          enable
+            ? 'Daily workout notifications enabled on this device.'
+            : 'Notifications disabled on this device.',
+        );
+        return;
+      }
+
       if (enable) {
         const { publicKey, configured } = await notificationsApi.getVapidPublicKey();
         if (!configured || !publicKey) {
@@ -180,6 +221,9 @@ export default function SettingsPage() {
   const handleToggleWorkoutReminder = async (enabled: boolean) => {
     setNotifError(null);
     try {
+      if (isNativeApp()) {
+        await syncNativeDailyReminder(enabled, reminderTime);
+      }
       const updated = await notificationsApi.updatePreferences({
         workoutReminderEnabled: enabled,
       });
@@ -194,6 +238,9 @@ export default function SettingsPage() {
     setSavingTime(true);
     setNotifError(null);
     try {
+      if (isNativeApp() && notifPrefs?.workoutReminderEnabled) {
+        await syncNativeDailyReminder(true, reminderTime);
+      }
       const updated = await notificationsApi.updatePreferences({
         workoutReminderTime: reminderTime,
       });
@@ -212,6 +259,11 @@ export default function SettingsPage() {
     setNotifError(null);
     setNotifSuccess(null);
     try {
+      if (isNativeApp()) {
+        await sendNativeTestNotification();
+        showTempNotifSuccess('Test notification scheduled on this device.');
+        return;
+      }
       const res = await notificationsApi.sendTest();
       if (res.success) {
         showTempNotifSuccess(
@@ -224,6 +276,30 @@ export default function SettingsPage() {
       setNotifError(err.message || 'Failed to send test notification');
     } finally {
       setSendingTest(false);
+    }
+  };
+
+  // Permanently Delete Account Handler
+  const handleDeleteAccount = async () => {
+    setDeletingAccount(true);
+    setDeleteError(null);
+    try {
+      await usersApi.deleteAccount();
+      clearAuthStorage();
+      await offlineDB.clearActiveSession().catch(() => {});
+      try {
+        window.localStorage.removeItem('liftup_active_workout_v1');
+      } catch {
+        // Ignore storage errors
+      }
+      window.dispatchEvent(new CustomEvent('liftup:session-expired'));
+      setDeleteConfirmOpen(false);
+      router.replace('/login');
+    } catch (err: any) {
+      setDeleteError(err?.message || 'Failed to delete account');
+      setDeleteConfirmOpen(false);
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -535,6 +611,117 @@ export default function SettingsPage() {
           )}
         </div>
       </section>
+
+      {/* ------------------------------------------------------------------- */}
+      {/* 3. LEGAL SECTION (Privacy Policy & Terms of Service)                */}
+      {/* ------------------------------------------------------------------- */}
+      <section className="rounded-2xl bg-zinc-900 border border-zinc-800/90 overflow-hidden">
+        <div className="p-4 border-b border-zinc-800 bg-zinc-900/80 flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-950 border border-emerald-800 text-emerald-400">
+            <Shield className="h-4 w-4" />
+          </div>
+          <div>
+            <h2 className="text-sm font-semibold text-zinc-100">Legal</h2>
+            <p className="text-[11px] text-zinc-400">Privacy policy and terms of service</p>
+          </div>
+        </div>
+
+        <div className="p-4 space-y-2.5">
+          <Link
+            href="/privacy"
+            className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800/80 hover:border-zinc-700 hover:bg-zinc-950 transition-colors group"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 border border-zinc-800 text-emerald-400">
+                <Shield className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-zinc-100">Privacy Policy</p>
+                <p className="text-[11px] text-zinc-400 truncate">
+                  How your workout and account data are handled
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 transition-colors shrink-0" />
+          </Link>
+
+          <Link
+            href="/terms"
+            className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800/80 hover:border-zinc-700 hover:bg-zinc-950 transition-colors group"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 border border-zinc-800 text-emerald-400">
+                <FileText className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-zinc-100">Terms of Service</p>
+                <p className="text-[11px] text-zinc-400 truncate">
+                  Usage terms and exercise safety disclaimer
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 transition-colors shrink-0" />
+          </Link>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------------------- */}
+      {/* 4. DANGER ZONE (Delete Account Card)                                */}
+      {/* ------------------------------------------------------------------- */}
+      <section className="rounded-2xl bg-zinc-900 border border-red-950/80 overflow-hidden">
+        <div className="p-4 border-b border-red-950/60 bg-red-950/15 flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-950/80 border border-red-900/80 text-red-400">
+            <AlertTriangle className="h-4 w-4" />
+          </div>
+          <div>
+            <h2 className="text-sm font-semibold text-zinc-100">Danger Zone</h2>
+            <p className="text-[11px] text-zinc-400">Permanent account actions</p>
+          </div>
+        </div>
+
+        <div className="p-4 space-y-3">
+          <ErrorBanner message={deleteError} onDismiss={() => setDeleteError(null)} />
+
+          <div className="p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-zinc-100">Delete Account</p>
+              <p className="text-[11px] text-zinc-400 mt-0.5">
+                Permanently remove your account, workout schedules, custom exercises, and logs.
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={deletingAccount}
+              onClick={() => setDeleteConfirmOpen(true)}
+              className="border-red-900/70 bg-red-950/40 hover:bg-red-950/80 text-red-300 hover:text-red-200 text-xs h-9 px-3.5 rounded-xl gap-1.5 shrink-0"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Delete Account</span>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <ConfirmDialog
+        isOpen={deleteConfirmOpen}
+        title="Delete your account?"
+        variant="danger"
+        confirmLabel="Delete Permanently"
+        isLoading={deletingAccount}
+        onConfirm={handleDeleteAccount}
+        onClose={() => {
+          if (!deletingAccount) setDeleteConfirmOpen(false);
+        }}
+        description={
+          <div>
+            This permanently deletes your account (
+            <strong className="text-zinc-100">{user.email}</strong>) and all workout schedules,
+            custom exercises, and logged sessions. This cannot be undone.
+          </div>
+        }
+      />
     </main>
   );
 }

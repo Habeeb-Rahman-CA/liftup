@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">LiftUp</string>
+    <string name="title_activity_main">LiftUp</string>
+    <string name="package_name">com.bilet.liftup</string>
+    <string name="custom_url_scheme">com.bilet.liftup</string>
+</resources>

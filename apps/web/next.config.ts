@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 
 const backendUrl = process.env.BACKEND_URL || 'http://localhost:4000';
+const isCapacitorBuild = process.env.CAPACITOR_BUILD === 'true';
 
 // Deliberately tailored CSP directives for LiftUp PWA & Next.js
 const cspHeader = `
@@ -20,47 +21,56 @@ const cspHeader = `
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@liftup/types'],
-  async rewrites() {
-    return [
-      {
-        source: '/api/:path*',
-        destination: `${backendUrl}/api/:path*`,
-      },
-    ];
-  },
-  async headers() {
-    return [
-      {
-        source: '/(.*)',
-        headers: [
-          {
-            key: 'Content-Security-Policy',
-            value: cspHeader,
-          },
-          {
-            key: 'Strict-Transport-Security',
-            value: 'max-age=63072000; includeSubDomains; preload',
-          },
-          {
-            key: 'X-Content-Type-Options',
-            value: 'nosniff',
-          },
-          {
-            key: 'X-Frame-Options',
-            value: 'DENY',
-          },
-          {
-            key: 'Referrer-Policy',
-            value: 'strict-origin-when-cross-origin',
-          },
-          {
-            key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()',
-          },
-        ],
-      },
-    ];
-  },
+  ...(isCapacitorBuild
+    ? {
+        output: 'export',
+        images: {
+          unoptimized: true,
+        },
+      }
+    : {
+        async rewrites() {
+          return [
+            {
+              source: '/api/:path*',
+              destination: `${backendUrl}/api/:path*`,
+            },
+          ];
+        },
+        async headers() {
+          return [
+            {
+              source: '/(.*)',
+              headers: [
+                {
+                  key: 'Content-Security-Policy',
+                  value: cspHeader,
+                },
+                {
+                  key: 'Strict-Transport-Security',
+                  value: 'max-age=63072000; includeSubDomains; preload',
+                },
+                {
+                  key: 'X-Content-Type-Options',
+                  value: 'nosniff',
+                },
+                {
+                  key: 'X-Frame-Options',
+                  value: 'DENY',
+                },
+                {
+                  key: 'Referrer-Policy',
+                  value: 'strict-origin-when-cross-origin',
+                },
+                {
+                  key: 'Permissions-Policy',
+                  value: 'camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()',
+                },
+              ],
+            },
+          ];
+        },
+      }),
 };
 
 export default nextConfig;

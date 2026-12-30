@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
+import { apiUrl } from '@/lib/runtime';
 import { Button, Input, Label, Checkbox } from '@/components/ui';
 import { TermsModal } from '@/components/terms/terms-modal';
 import { User, Lock, Mail, Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
@@ -31,7 +32,7 @@ export default function RegisterPage() {
 
   useEffect(() => {
     // Proactively wake up backend (Render cold-start) while user enters details
-    fetch('/api/v1/health/ping', { cache: 'no-store' }).catch(() => {});
+    fetch(apiUrl('/api/v1/health/ping'), { cache: 'no-store' }).catch(() => {});
   }, []);
 
   useEffect(() => {

@@ -5,6 +5,7 @@
  */
 
 import { offlineDB, SyncQueueItem } from './offline-db';
+import { apiUrl } from './runtime';
 import {
   getStoredAccessToken,
   getStoredRefreshToken,
@@ -209,7 +210,7 @@ class SyncEngine {
       cleanPayload !== null &&
       (typeof cleanPayload !== 'object' || Object.keys(cleanPayload).length > 0);
 
-    const response = await fetch(item.endpoint, {
+    const response = await fetch(apiUrl(item.endpoint), {
       method: item.method,
       headers,
       body: item.method !== 'DELETE' && hasBodyContent ? JSON.stringify(cleanPayload) : undefined,

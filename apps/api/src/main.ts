@@ -32,10 +32,13 @@ async function bootstrap() {
   // Graceful Shutdown & DB connection cleanup
   app.enableShutdownHooks();
 
-  // CORS - Whitelist frontend origin in production & allow localhost in dev
+  // CORS - Whitelist frontend origins in production, Capacitor native shells, & localhost in dev
   const allowedOrigins = [
     'http://localhost:3000',
     'http://localhost:3001',
+    'capacitor://localhost',
+    'https://localhost',
+    'http://localhost',
     process.env.FRONTEND_URL,
     process.env.NEXT_PUBLIC_APP_URL,
   ].filter(Boolean) as string[];

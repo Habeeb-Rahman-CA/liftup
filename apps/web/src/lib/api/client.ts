@@ -17,6 +17,7 @@ import {
   clearAuthStorage,
   isTokenExpiringSoon,
 } from './auth-storage';
+import { apiUrl } from '../runtime';
 
 export type RefreshResult =
   | { status: 'ok'; tokens: AuthTokens; user?: UserProfile }
@@ -58,7 +59,7 @@ export async function refreshAuthTokens(): Promise<RefreshResult> {
     const timeoutId = setTimeout(() => controller.abort(), 30000);
 
     try {
-      const res = await fetch('/api/v1/auth/refresh', {
+      const res = await fetch(apiUrl('/api/v1/auth/refresh'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken: existingRefreshToken }),
@@ -161,7 +162,7 @@ export async function fetchWithAuth(
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const res = await fetch(url, {
+    const res = await fetch(apiUrl(url), {
       ...init,
       headers,
       signal: init?.signal || controller.signal,
