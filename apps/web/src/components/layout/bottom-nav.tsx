@@ -4,7 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
-import { LayoutDashboard, Dumbbell, TrendingUp, UtensilsCrossed, Layers } from 'lucide-react';
+import { LayoutDashboard, Dumbbell, TrendingUp, Layers } from 'lucide-react';
 
 interface NavItem {
   label: string;
@@ -30,13 +30,7 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Library',
     href: '/exercises',
     icon: Layers,
-    match: path => path.startsWith('/exercises') || path.startsWith('/foods'),
-  },
-  {
-    label: 'Meals',
-    href: '/meals',
-    icon: UtensilsCrossed,
-    match: path => path.startsWith('/meals'),
+    match: path => path.startsWith('/exercises'),
   },
   {
     label: 'Progress',

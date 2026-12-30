@@ -1,5 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  formatDateInTimezone,
+  getSessionDateKey,
+  shiftDateKey,
+} from '../common/utils/date.util.js';
 import { WorkoutSessionStatus, SetType } from '@prisma/client';
 import type {
   ExerciseProgressionDto,
@@ -289,44 +294,6 @@ export class ProgressionService {
     };
   }
 
-  private formatDateInTimezone(date: Date, timezone?: string | null): string {
-    try {
-      return new Intl.DateTimeFormat('en-CA', {
-        timeZone: timezone || 'UTC',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      }).format(date);
-    } catch {
-      return date.toISOString().slice(0, 10);
-    }
-  }
-
-  private getSessionDateKey(
-    session: {
-      calendarDate?: string | null;
-      endedAt?: Date | null;
-      startedAt?: Date | null;
-      createdAt: Date;
-    },
-    timezone?: string | null,
-  ): string {
-    if (
-      session.calendarDate &&
-      /^\d{4}-\d{2}-\d{2}$/.test(session.calendarDate)
-    ) {
-      return session.calendarDate;
-    }
-    const refDate = session.endedAt || session.startedAt || session.createdAt;
-    return this.formatDateInTimezone(new Date(refDate), timezone);
-  }
-
-  private shiftDateKey(dateKey: string, deltaDays: number): string {
-    const [y, m, d] = dateKey.split('-').map(Number);
-    const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
-    return dt.toISOString().slice(0, 10);
-  }
-
   /**
    * Get overview progress across Workout Consistency, Strength History, and Exercises
    */
@@ -335,13 +302,13 @@ export class ProgressionService {
     timezone?: string | null,
   ): Promise<ProgressOverviewDto> {
     const now = new Date();
-    const todayKey = this.formatDateInTimezone(now, timezone);
+    const todayKey = formatDateInTimezone(now, timezone);
     const [ty, tm, td] = todayKey.split('-').map(Number);
     const todayDow = new Date(Date.UTC(ty, tm - 1, td)).getUTCDay(); // 0=Sun..6=Sat
     const daysSinceMonday = todayDow === 0 ? 6 : todayDow - 1;
-    const currentWeekMondayKey = this.shiftDateKey(todayKey, -daysSinceMonday);
-    const heatmapStartKey = this.shiftDateKey(currentWeekMondayKey, -21); // 4 full Mon-Sun weeks
-    const thirtyDaysAgoKey = this.shiftDateKey(todayKey, -29);
+    const currentWeekMondayKey = shiftDateKey(todayKey, -daysSinceMonday);
+    const heatmapStartKey = shiftDateKey(currentWeekMondayKey, -21); // 4 full Mon-Sun weeks
+    const thirtyDaysAgoKey = shiftDateKey(todayKey, -29);
     const heatmapQueryStart = new Date(
       now.getTime() - 35 * 24 * 60 * 60 * 1000,
     );
@@ -408,7 +375,7 @@ export class ProgressionService {
     // Map each calendar date (YYYY-MM-DD) to its most recent status
     const statusByDate = new Map<string, string>();
     for (const s of recentAllStatusSessions) {
-      const key = this.getSessionDateKey(s, timezone);
+      const key = getSessionDateKey(s, timezone);
       if (!statusByDate.has(key)) {
         statusByDate.set(key, s.status);
       }
@@ -421,7 +388,7 @@ export class ProgressionService {
     const uniqueExerciseIds = new Set<string>();
 
     for (const sess of recentSessions) {
-      const key = this.getSessionDateKey(sess, timezone);
+      const key = getSessionDateKey(sess, timezone);
       if (key >= currentWeekMondayKey && key <= todayKey) workoutsThisWeek++;
       if (key >= thirtyDaysAgoKey) workoutsThisMonth++;
 
@@ -451,7 +418,7 @@ export class ProgressionService {
     }[] = [];
 
     for (let w = 0; w < 4; w++) {
-      const weekMondayKey = this.shiftDateKey(currentWeekMondayKey, -w * 7);
+      const weekMondayKey = shiftDateKey(currentWeekMondayKey, -w * 7);
       const daysActive: number[] = [];
       const dayStatuses: Record<
         number,
@@ -463,7 +430,7 @@ export class ProgressionService {
       > = {};
 
       for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
-        const dayKey = this.shiftDateKey(weekMondayKey, dayOffset);
+        const dayKey = shiftDateKey(weekMondayKey, dayOffset);
         const dayNum = dayOffset + 1; // 1 (Mon) to 7 (Sun)
         const status = statusByDate.get(dayKey);
         if (

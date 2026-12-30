@@ -4,6 +4,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { getSessionDateKey } from '../common/utils/date.util.js';
 import { StartSessionDto } from './dto/start-session.dto.js';
 import { UpdateSessionDto } from './dto/update-session.dto.js';
 import { CompleteSessionDto } from './dto/complete-session.dto.js';
@@ -1101,30 +1102,6 @@ export class SessionsService {
   // WORKOUT CALENDAR & HISTORICAL ACTIVITY TRACKING
   // ===========================================================================
 
-  private formatDateInTimezone(date: Date, timezone?: string | null): string {
-    try {
-      return new Intl.DateTimeFormat('en-CA', {
-        timeZone: timezone || 'UTC',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      }).format(date);
-    } catch {
-      return date.toISOString().slice(0, 10);
-    }
-  }
-
-  private getSessionDateKey(session: any, timezone?: string | null): string {
-    if (
-      session.calendarDate &&
-      /^\d{4}-\d{2}-\d{2}$/.test(session.calendarDate)
-    ) {
-      return session.calendarDate;
-    }
-    const refDate = session.endedAt || session.startedAt || session.createdAt;
-    return this.formatDateInTimezone(new Date(refDate), timezone);
-  }
-
   async getCalendarMonth(
     userId: string,
     year: number,
@@ -1198,7 +1175,7 @@ export class SessionsService {
     // Map most recent session per calendar date (YYYY-MM-DD)
     const sessionByDate = new Map<string, any>();
     for (const s of rawSessions) {
-      const key = this.getSessionDateKey(s, timezone);
+      const key = getSessionDateKey(s, timezone);
       if (key.startsWith(`${monthPrefix}-`) && !sessionByDate.has(key)) {
         sessionByDate.set(key, s);
       }
@@ -1372,8 +1349,7 @@ export class SessionsService {
     });
 
     return (
-      candidates.find((s) => this.getSessionDateKey(s, timezone) === date) ||
-      null
+      candidates.find((s) => getSessionDateKey(s, timezone) === date) || null
     );
   }
 

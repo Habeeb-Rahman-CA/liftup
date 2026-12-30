@@ -13,7 +13,12 @@ import {
   ErrorBanner,
   DeleteButton,
 } from '@/components/ui';
-import { DAY_NAMES, formatDuration } from '@/lib/constants';
+import {
+  DAY_NAMES,
+  formatDuration,
+  WORKOUT_DAY_STATUS_META,
+  WORKOUT_DAY_STATUS_ORDER,
+} from '@/lib/constants';
 import { CalendarDays, Check, Loader2, Plus, Dumbbell } from 'lucide-react';
 import type {
   CalendarDayEntryDto,
@@ -47,13 +52,12 @@ interface EditableExerciseRow {
   weight: number | null;
 }
 
-const STATUS_OPTIONS: { value: CalendarDayStatus; label: string }[] = [
-  { value: 'COMPLETED', label: 'Done' },
-  { value: 'PARTIALLY_COMPLETED', label: 'Partial' },
-  { value: 'SKIPPED', label: 'Skipped' },
-  { value: 'REST', label: 'Rest' },
-  { value: 'NOT_WORKED_OUT', label: 'Missed' },
-];
+const STATUS_OPTIONS: { value: CalendarDayStatus; label: string }[] = WORKOUT_DAY_STATUS_ORDER.map(
+  status => ({
+    value: status,
+    label: WORKOUT_DAY_STATUS_META[status].shortLabel,
+  }),
+);
 
 const SKIP_REASON_PRESETS = ['Lack of sleep', 'Feeling unwell', 'Busy', 'Recovery', 'Other'];
 

@@ -1,17 +1,58 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useAuth } from './auth-context';
 import { sessionsApi } from '@/lib/api-client';
+import { offlineDB } from '@/lib/offline-db';
+import { syncEngine } from '@/lib/sync-engine';
 import type { WorkoutSessionDto, StartWorkoutSessionPayload } from '@liftup/types';
+
+const ACTIVE_SESSION_STORAGE_KEY = 'liftup_active_workout_v1';
+
+interface StoredActiveSession {
+  userId: string;
+  session: WorkoutSessionDto;
+  savedAt: number;
+}
+
+function readLocalActiveSession(userId: string): WorkoutSessionDto | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(ACTIVE_SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredActiveSession;
+    if (parsed?.userId !== userId || !parsed?.session?.id) return null;
+    return parsed.session;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalActiveSession(userId: string, session: WorkoutSessionDto | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (session) {
+      const payload: StoredActiveSession = {
+        userId,
+        session,
+        savedAt: Date.now(),
+      };
+      window.localStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, JSON.stringify(payload));
+    } else {
+      window.localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 interface ActiveWorkoutContextType {
   activeSession: WorkoutSessionDto | null;
   loading: boolean;
   elapsedSeconds: number;
   formattedTime: string;
-  startWorkout: (payload?: StartWorkoutSessionPayload) => Promise<WorkoutSessionDto>;
+  startWorkout: (_payload?: StartWorkoutSessionPayload) => Promise<WorkoutSessionDto>;
   refreshActiveSession: () => Promise<WorkoutSessionDto | null>;
   setActiveSession: React.Dispatch<React.SetStateAction<WorkoutSessionDto | null>>;
 }
@@ -20,54 +61,142 @@ const ActiveWorkoutContext = createContext<ActiveWorkoutContextType | undefined>
 
 export function ActiveWorkoutProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const pathname = usePathname();
   const { user, loading: authLoading } = useAuth();
 
-  const [activeSession, setActiveSession] = useState<WorkoutSessionDto | null>(null);
+  const [activeSession, setActiveSessionRaw] = useState<WorkoutSessionDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const userIdRef = useRef<string | null>(null);
 
-  // Fetch active session when user is logged in
+  useEffect(() => {
+    userIdRef.current = user?.id ?? null;
+  }, [user?.id]);
+
+  // Persisting state setter: every change to activeSession is mirrored synchronously to
+  // localStorage (survives sudden app kill / phone switch-off) and asynchronously to IndexedDB.
+  const setActiveSession: React.Dispatch<React.SetStateAction<WorkoutSessionDto | null>> =
+    useCallback(action => {
+      setActiveSessionRaw(prev => {
+        const next =
+          typeof action === 'function'
+            ? (action as (_p: WorkoutSessionDto | null) => WorkoutSessionDto | null)(prev)
+            : action;
+
+        const uid = userIdRef.current;
+        if (uid) {
+          writeLocalActiveSession(uid, next);
+        }
+        if (next) {
+          offlineDB.saveActiveSession(next).catch(() => {});
+        } else {
+          offlineDB.clearActiveSession().catch(() => {});
+        }
+        return next;
+      });
+    }, []);
+
+  // Reconcile active session safely: hydrate locally first, flush offline queue,
+  // and never wipe local workout state on transient network / cold-start errors.
   const refreshActiveSession = useCallback(async (): Promise<WorkoutSessionDto | null> => {
     if (!user) {
-      setActiveSession(null);
+      setActiveSessionRaw(null);
       setLoading(false);
       return null;
     }
 
+    // 1. Instant local recovery from localStorage or IndexedDB
+    let localSession = readLocalActiveSession(user.id);
+    if (!localSession) {
+      try {
+        const idbSession = (await offlineDB.getActiveSession()) as WorkoutSessionDto | null;
+        if (idbSession && idbSession.userId === user.id) {
+          localSession = idbSession;
+          writeLocalActiveSession(user.id, idbSession);
+        }
+      } catch {
+        // Ignore IndexedDB read errors
+      }
+    }
+
+    if (localSession) {
+      setActiveSessionRaw(prev => prev ?? localSession);
+      setLoading(false);
+    }
+
+    // If offline, stay on the locally persisted workout
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setLoading(false);
+      return localSession;
+    }
+
     try {
-      const session = await sessionsApi.getActive();
-      setActiveSession(session);
-      return session;
-    } catch {
-      setActiveSession(null);
+      // 2. Flush any queued offline set/workout edits BEFORE fetching from server
+      await syncEngine.processQueue().catch(() => {});
+      const pendingCount = await offlineDB.getQueueCount().catch(() => 0);
+
+      // If unsynced mutations remain, keep local session so edits are never overwritten
+      if (pendingCount > 0 && localSession) {
+        return localSession;
+      }
+
+      // 3. Fetch authoritative active session from server
+      const serverSession = await sessionsApi.getActive();
+      if (serverSession) {
+        writeLocalActiveSession(user.id, serverSession);
+        offlineDB.saveActiveSession(serverSession).catch(() => {});
+        setActiveSessionRaw(serverSession);
+        return serverSession;
+      }
+
+      // Server explicitly confirmed no active session AND no pending local mutations
+      if (pendingCount === 0) {
+        writeLocalActiveSession(user.id, null);
+        offlineDB.clearActiveSession().catch(() => {});
+        setActiveSessionRaw(null);
+      }
       return null;
+    } catch {
+      // Transient error / cold start / connection drop: preserve local workout!
+      return localSession;
     } finally {
       setLoading(false);
     }
   }, [user]);
 
   useEffect(() => {
-    if (!authLoading) {
-      refreshActiveSession();
-    }
+    if (authLoading) return;
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        void refreshActiveSession();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [authLoading, refreshActiveSession]);
 
-  // Handle phone locking, tab switching, and app backgrounding/resume
+  // Handle phone locking, OTP app-switching, tab backgrounding, and reconnecting
   useEffect(() => {
-    const handleVisibilityOrFocus = () => {
+    const handleResume = () => {
       if (document.visibilityState === 'visible' && user) {
-        refreshActiveSession();
+        void refreshActiveSession();
       }
     };
 
-    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
-    window.addEventListener('focus', handleVisibilityOrFocus);
+    const handleOnline = () => {
+      if (user) {
+        void refreshActiveSession();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('online', handleOnline);
 
     return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
-      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('online', handleOnline);
     };
   }, [user, refreshActiveSession]);
 
@@ -79,7 +208,6 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
     }
 
     if (!activeSession || !activeSession.startedAt) {
-      setElapsedSeconds(0);
       return;
     }
 
@@ -91,10 +219,11 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
       setElapsedSeconds(diffInSeconds);
     };
 
-    updateTimer();
+    const initTimeout = setTimeout(updateTimer, 0);
     timerRef.current = setInterval(updateTimer, 1000);
 
     return () => {
+      clearTimeout(initTimeout);
       if (timerRef.current) {
         clearInterval(timerRef.current);
         timerRef.current = null;
@@ -104,12 +233,17 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
 
   // Screen Wake Lock API to prevent device display from dimming during active workout tracking
   useEffect(() => {
-    let wakeLockSentinel: any = null;
+    let wakeLockSentinel: { release: () => Promise<void> } | null = null;
 
     const requestWakeLock = async () => {
       if (typeof window !== 'undefined' && 'wakeLock' in navigator && activeSession) {
         try {
-          wakeLockSentinel = await (navigator as any).wakeLock.request('screen');
+          const nav = navigator as Navigator & {
+            wakeLock?: { request: (_type: 'screen') => Promise<{ release: () => Promise<void> }> };
+          };
+          if (nav.wakeLock) {
+            wakeLockSentinel = await nav.wakeLock.request('screen');
+          }
         } catch {
           // Wake lock rejected or unsupported
         }
@@ -117,12 +251,12 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
     };
 
     if (activeSession) {
-      requestWakeLock();
+      void requestWakeLock();
     }
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible' && activeSession) {
-        requestWakeLock();
+        void requestWakeLock();
       }
     };
 
@@ -151,7 +285,7 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
     return `${pad(mins)}:${pad(secs)}`;
   };
 
-  // Start a new workout session
+  // Start a new workout session (and persist immediately)
   const startWorkout = async (
     payload: StartWorkoutSessionPayload = {},
   ): Promise<WorkoutSessionDto> => {
@@ -161,20 +295,20 @@ export function ActiveWorkoutProvider({ children }: { children: React.ReactNode 
       setActiveSession(session);
       router.push('/workouts/active');
       return session;
-    } catch (err: any) {
-      throw err;
     } finally {
       setLoading(false);
     }
   };
+
+  const effectiveElapsedSeconds = activeSession?.startedAt ? elapsedSeconds : 0;
 
   return (
     <ActiveWorkoutContext.Provider
       value={{
         activeSession,
         loading,
-        elapsedSeconds,
-        formattedTime: formatTime(elapsedSeconds),
+        elapsedSeconds: effectiveElapsedSeconds,
+        formattedTime: formatTime(effectiveElapsedSeconds),
         startWorkout,
         refreshActiveSession,
         setActiveSession,

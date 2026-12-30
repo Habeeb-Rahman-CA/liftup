@@ -6,11 +6,11 @@ import { useAuth } from '@/context/auth-context';
 import { sessionsApi, schedulesApi, exercisesApi } from '@/lib/api-client';
 import { Button, ErrorBanner, ConfirmDialog, IconActionButton } from '@/components/ui';
 import { CalendarEntryModal } from '@/components/calendar/calendar-entry-modal';
+import { WORKOUT_DAY_STATUS_META } from '@/lib/constants';
 import { ChevronLeft, ChevronRight, Loader2, Flame, Target } from 'lucide-react';
 import type {
   CalendarMonthResponseDto,
   CalendarDayEntryDto,
-  CalendarDayStatus,
   UpsertCalendarEntryPayload,
   WorkoutScheduleDto,
   ExerciseDto,
@@ -25,53 +25,6 @@ const WEEKDAY_HEADERS = [
   { label: 'Sat', weekend: true },
   { label: 'Sun', weekend: true },
 ];
-
-const STATUS_META: Record<
-  CalendarDayStatus,
-  {
-    label: string;
-    shortLabel: string;
-    dot: string;
-    circleTint: string;
-    desktopPill: string;
-  }
-> = {
-  COMPLETED: {
-    label: 'Worked Out',
-    shortLabel: 'Done',
-    dot: 'bg-emerald-400',
-    circleTint: 'bg-emerald-500/15 text-emerald-200 font-semibold ring-1 ring-emerald-500/35',
-    desktopPill: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-  },
-  PARTIALLY_COMPLETED: {
-    label: 'Partially Completed',
-    shortLabel: 'Partial',
-    dot: 'bg-sky-400',
-    circleTint: 'bg-sky-500/15 text-sky-200 font-semibold ring-1 ring-sky-500/35',
-    desktopPill: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-  },
-  SKIPPED: {
-    label: 'Skipped',
-    shortLabel: 'Skipped',
-    dot: 'bg-amber-400',
-    circleTint: 'bg-amber-500/15 text-amber-200 font-semibold ring-1 ring-amber-500/35',
-    desktopPill: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-  },
-  REST: {
-    label: 'Rest Day',
-    shortLabel: 'Rest',
-    dot: 'bg-purple-400',
-    circleTint: 'bg-purple-500/15 text-purple-200 font-semibold ring-1 ring-purple-500/35',
-    desktopPill: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
-  },
-  NOT_WORKED_OUT: {
-    label: 'Not Worked Out',
-    shortLabel: 'Missed',
-    dot: 'bg-rose-400',
-    circleTint: 'bg-rose-500/15 text-rose-200 font-semibold ring-1 ring-rose-500/35',
-    desktopPill: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
-  },
-};
 
 interface CalendarGridCell {
   dateKey: string;
@@ -465,7 +418,7 @@ export default function CalendarPage() {
             <div key={weekIdx} className="grid grid-cols-7">
               {week.map(cell => {
                 const entry = cell.inCurrentMonth ? calendarData?.days?.[cell.dateKey] : undefined;
-                const statusMeta = entry?.status ? STATUS_META[entry.status] : null;
+                const statusMeta = entry?.status ? WORKOUT_DAY_STATUS_META[entry.status] : null;
                 const isToday = cell.dateKey === todayKey;
 
                 const hasPlannedWorkout =
@@ -508,7 +461,7 @@ export default function CalendarPage() {
                             } rounded-full ${statusMeta.dot}`}
                           />
                           <span
-                            className={`hidden sm:inline-block max-w-full truncate px-1.5 py-0.5 rounded-md border text-[10px] leading-none font-medium ${statusMeta.desktopPill}`}
+                            className={`hidden sm:inline-block max-w-full truncate px-1.5 py-0.5 rounded-md border text-[10px] leading-none font-medium ${statusMeta.pill}`}
                           >
                             {desktopLabel}
                           </span>
@@ -528,7 +481,7 @@ export default function CalendarPage() {
         {summaryItems.length > 0 && (
           <div className="px-2.5 py-1.5 sm:px-4 border-t border-zinc-800/80 bg-zinc-950/45 grid grid-cols-5 gap-1">
             {summaryItems.map(item => {
-              const meta = STATUS_META[item.key];
+              const meta = WORKOUT_DAY_STATUS_META[item.key];
               return (
                 <div
                   key={item.key}

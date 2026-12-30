@@ -1,26 +1,17 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
 import {
-  TrendingUp,
   Flame,
-  Calendar,
   Dumbbell,
-  Trophy,
   ArrowUpRight,
   ArrowDownRight,
   Minus,
-  Sparkles,
   FileText,
-  Clock,
-  ChevronRight,
-  Search,
   Loader2,
-  CheckCircle2,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { SearchInput, FilterChips } from '@/components/ui';
+import { WORKOUT_DAY_STATUS_META, WORKOUT_DAY_STATUS_ORDER } from '@/lib/constants';
 import { useAuth } from '@/context/auth-context';
 import { progressionApi, exercisesApi } from '@/lib/api-client';
 import type {
@@ -43,7 +34,6 @@ export default function ProgressPage() {
 
   useEffect(() => {
     if (!authLoading && user) {
-      setLoading(true);
       Promise.all([
         progressionApi.getOverview().catch(() => null),
         exercisesApi.getAll({ isActive: true }).catch(() => []),
@@ -199,53 +189,20 @@ export default function ProgressPage() {
                   Last 4 Weeks Activity (Mon – Sun)
                 </span>
                 <div className="flex items-center gap-2.5 text-[10px] text-zinc-400">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    Done
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
-                    Partial
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 rounded-full bg-purple-400" />
-                    Rest
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                    Skip
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
-                    Miss
-                  </span>
+                  {WORKOUT_DAY_STATUS_ORDER.map(status => {
+                    const meta = WORKOUT_DAY_STATUS_META[status];
+                    return (
+                      <span key={status} className="inline-flex items-center gap-1">
+                        <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
+                        {meta.shortLabel}
+                      </span>
+                    );
+                  })}
                 </div>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {(overview?.consistency?.weeklyHistory || []).map((w, wIdx) => {
                   const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-                  const STATUS_BAR_STYLES: Record<string, { bar: string; label: string }> = {
-                    COMPLETED: {
-                      bar: 'bg-emerald-500 shadow-sm shadow-emerald-500/40',
-                      label: 'Done',
-                    },
-                    PARTIALLY_COMPLETED: {
-                      bar: 'bg-sky-500 shadow-sm shadow-sky-500/40',
-                      label: 'Partial',
-                    },
-                    REST: {
-                      bar: 'bg-purple-400 shadow-sm shadow-purple-400/30',
-                      label: 'Rest Day',
-                    },
-                    SKIPPED: {
-                      bar: 'bg-amber-400 shadow-sm shadow-amber-400/30',
-                      label: 'Skipped',
-                    },
-                    NOT_WORKED_OUT: {
-                      bar: 'bg-rose-400 shadow-sm shadow-rose-400/30',
-                      label: 'Missed',
-                    },
-                  };
 
                   return (
                     <div
@@ -262,7 +219,7 @@ export default function ProgressPage() {
                           const status =
                             w.dayStatuses?.[day] ||
                             (w.daysActive.includes(day) ? 'COMPLETED' : null);
-                          const style = status ? STATUS_BAR_STYLES[status] : null;
+                          const style = status ? WORKOUT_DAY_STATUS_META[status] : null;
                           return (
                             <div
                               key={day}
@@ -295,36 +252,20 @@ export default function ProgressPage() {
 
             {/* Exercise Selector Pills */}
             <div className="space-y-2">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
-                <Input
-                  type="text"
-                  placeholder="Filter exercises..."
-                  value={searchQuery}
-                  onChange={e => setSearchQuery(e.target.value)}
-                  className="pl-8 h-8 text-xs bg-zinc-950 border-zinc-800 rounded-lg text-zinc-200 placeholder:text-zinc-600"
-                />
-              </div>
+              <SearchInput
+                value={searchQuery}
+                onChange={setSearchQuery}
+                placeholder="Filter exercises..."
+              />
 
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                {filteredExercises.slice(0, 12).map(ex => {
-                  const isSelected = selectedExerciseId === ex.id;
-                  return (
-                    <button
-                      key={ex.id}
-                      type="button"
-                      onClick={() => handleSelectExercise(ex.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-mono font-medium border shrink-0 transition-colors ${
-                        isSelected
-                          ? 'bg-emerald-950 border-emerald-700 text-emerald-300'
-                          : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
-                      }`}
-                    >
-                      {ex.name}
-                    </button>
-                  );
-                })}
-              </div>
+              <FilterChips
+                value={selectedExerciseId || ''}
+                onChange={handleSelectExercise}
+                options={filteredExercises.slice(0, 12).map(ex => ({
+                  value: ex.id,
+                  label: ex.name,
+                }))}
+              />
             </div>
 
             {/* Detailed Progression Q&A Card */}
@@ -347,20 +288,6 @@ export default function ProgressPage() {
                   </div>
 
                   {getIndicatorBadge(selectedExerciseProgression.overallIndicator)}
-                </div>
-
-                {/* What should I reference today? Spotlight */}
-                <div className="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-900/60 space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-emerald-400 uppercase tracking-wider">
-                    <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-                    <span>What Should I Reference Today?</span>
-                  </div>
-                  <div className="text-xs font-bold text-zinc-100">
-                    {selectedExerciseProgression.todayReference.headline}
-                  </div>
-                  <p className="text-xs text-emerald-200/90 leading-relaxed">
-                    {selectedExerciseProgression.todayReference.suggestion}
-                  </p>
                 </div>
 
                 {/* Progression Answers Grid */}
@@ -409,7 +336,7 @@ export default function ProgressPage() {
                       <span>Previous Session Note / Cue:</span>
                     </div>
                     <p className="text-xs text-zinc-200 italic pl-4">
-                      "{selectedExerciseProgression.previousNote}"
+                      &ldquo;{selectedExerciseProgression.previousNote}&rdquo;
                     </p>
                   </div>
                 )}
@@ -463,54 +390,6 @@ export default function ProgressPage() {
                 )}
               </div>
             ) : null}
-          </div>
-
-          {/* SECTION 3: STRENGTH HISTORY & LIFETIME METRICS */}
-          <div className="rounded-2xl bg-zinc-900/80 border border-zinc-800 p-4 sm:p-5 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Trophy className="h-4 w-4 text-amber-400" />
-                <h3 className="font-bold text-sm text-zinc-100 uppercase tracking-wider font-mono">
-                  Strength & Volume
-                </h3>
-              </div>
-              <div className="text-xs font-mono text-amber-400 font-bold">
-                {overview?.strength?.totalVolumeAllTime
-                  ? `${(overview.strength.totalVolumeAllTime / 1000).toFixed(1)} tons`
-                  : '0 kg'}
-              </div>
-            </div>
-
-            {/* Top Progressed Exercises */}
-            {(overview?.strength?.topProgressedExercises || []).length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {overview?.strength.topProgressedExercises.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3 rounded-xl bg-zinc-950/80 border border-zinc-800/80 flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <span className="text-[10px] font-mono uppercase text-zinc-500">
-                        {item.category}
-                      </span>
-                      <h5 className="text-xs font-bold text-zinc-200 truncate">
-                        {item.exerciseName}
-                      </h5>
-                      <span className="text-[11px] font-mono text-zinc-400">
-                        Current: {item.lastWeight}kg × {item.lastReps}
-                      </span>
-                    </div>
-
-                    {getIndicatorBadge(item.indicator, item.weightGain)}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-xs text-zinc-500 font-mono py-2">
-                Log completed workout sessions to track strength trends and progressive overload
-                over time.
-              </div>
-            )}
           </div>
         </>
       )}

@@ -1,10 +1,11 @@
 {
-  "version": "1.5.3",
+  "version": "1.6.0",
   "releasedAt": "2026-12-30",
-  "title": "Session Recovery & Login Loop Fix",
+  "title": "Minimalist Redesign & Auto-Saved Workouts",
   "notes": [
-    "Fixed an infinite Dashboard loading loop when an access token expired in the PWA",
-    "Fixed JWT decoding for tokens without base64 padding",
-    "Improved cookie cleanup on session expiry so signing back in always works cleanly"
+    "Active workouts now auto-save locally on every edit so switching apps, closing the PWA, or restarting your phone keeps all logged sets",
+    "Simplified the Active Workout screen by removing RPE chips, touch numpad, warmup buttons, plate calculator, and duplicate finish banner",
+    "Focused the Dashboard on today's workout and trimmed extra clutter from Progress and navigation",
+    "Fixed PWA session recovery and login redirect loops when tokens expire"
   ]
 }

@@ -6,15 +6,7 @@ import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
 import { Button } from '@/components/ui/button';
-import {
-  LayoutDashboard,
-  Dumbbell,
-  History,
-  TrendingUp,
-  UtensilsCrossed,
-  Layers,
-  CalendarDays,
-} from 'lucide-react';
+import { LayoutDashboard, Dumbbell, TrendingUp, Layers, CalendarDays } from 'lucide-react';
 import { UserProfileMenu } from './user-profile-menu';
 
 export const Navbar: React.FC = () => {
@@ -92,21 +84,6 @@ export const Navbar: React.FC = () => {
             </Button>
           </Link>
 
-          <Link href="/meals" className="hidden sm:inline-flex">
-            <Button
-              variant={pathname.startsWith('/meals') ? 'default' : 'outline'}
-              size="sm"
-              className={
-                pathname.startsWith('/meals')
-                  ? 'bg-emerald-900 border border-emerald-700 text-emerald-200 hover:bg-emerald-800 h-8 text-xs'
-                  : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 h-8 text-xs'
-              }
-            >
-              <UtensilsCrossed className="h-3.5 w-3.5 mr-1.5" />
-              Meals
-            </Button>
-          </Link>
-
           <Link href="/progress" className="hidden sm:inline-flex">
             <Button
               variant={pathname === '/progress' ? 'default' : 'outline'}
@@ -135,21 +112,6 @@ export const Navbar: React.FC = () => {
             }`}
           >
             <CalendarDays className="h-4 w-4" aria-hidden="true" />
-          </Link>
-
-          {/* History Icon Link (On Left of User Profile in Topbar) */}
-          <Link
-            href="/history"
-            title="History & Logs"
-            aria-label="History and logs"
-            aria-current={pathname === '/history' ? 'page' : undefined}
-            className={`h-8 w-8 sm:h-8.5 sm:w-8.5 rounded-full flex items-center justify-center transition-all border select-none touch-manipulation active:scale-95 ${
-              pathname === '/history'
-                ? 'bg-zinc-800 border-zinc-600 text-zinc-100 shadow-inner'
-                : 'bg-zinc-900/90 border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 hover:border-zinc-700'
-            }`}
-          >
-            <History className="h-4 w-4" aria-hidden="true" />
           </Link>
 
           {/* User Profile Section (Avatar with Popover Menu) */}
