@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Master Library',
-  description: 'Browse and manage exercises, muscle groups, and the food nutrition database.',
+  title: 'Exercises',
+  description: 'Browse, search, and manage your exercises and muscle groups.',
 };
 
 export default function ExercisesLayout({ children }: { children: React.ReactNode }) {

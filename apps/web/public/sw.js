@@ -3,7 +3,7 @@
  * Offline shell caching, safe cache invalidation, and zero interception of API or Next.js RSC requests.
  */
 
-const CACHE_VERSION = 'liftup-v1.7.0';
+const CACHE_VERSION = 'liftup-v1.7.1';
 const STATIC_CACHE = `liftup-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `liftup-runtime-${CACHE_VERSION}`;
 const OFFLINE_FALLBACK = '/offline';

@@ -67,20 +67,16 @@ export const Navbar: React.FC = () => {
 
           <Link href="/exercises" className="hidden sm:inline-flex">
             <Button
-              variant={
-                pathname.startsWith('/exercises') || pathname.startsWith('/foods')
-                  ? 'default'
-                  : 'outline'
-              }
+              variant={pathname.startsWith('/exercises') ? 'default' : 'outline'}
               size="sm"
               className={
-                pathname.startsWith('/exercises') || pathname.startsWith('/foods')
+                pathname.startsWith('/exercises')
                   ? 'bg-emerald-900 border border-emerald-700 text-emerald-200 hover:bg-emerald-800 h-8 text-xs'
                   : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 h-8 text-xs'
               }
             >
               <Layers className="h-3.5 w-3.5 mr-1.5" />
-              Library
+              Exercises
             </Button>
           </Link>
 

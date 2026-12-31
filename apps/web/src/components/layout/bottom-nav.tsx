@@ -27,7 +27,7 @@ const NAV_ITEMS: NavItem[] = [
     match: path => path.startsWith('/workouts'),
   },
   {
-    label: 'Library',
+    label: 'Exercises',
     href: '/exercises',
     icon: Layers,
     match: path => path.startsWith('/exercises'),

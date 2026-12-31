@@ -1,11 +1,10 @@
 {
-  "version": "1.7.0",
-  "releasedAt": "2026-12-30",
-  "title": "Mobile App Support, Privacy & Full-Height Dashboard",
+  "version": "1.7.1",
+  "releasedAt": "2026-12-31",
+  "title": "Exercises Library Cleanup & iOS Cloud Builds",
   "notes": [
-    "Added Capacitor Android & iOS native app support with branded icons, splash screens, and native daily reminders",
-    "Added a Privacy Policy page and self-service Delete Account option in Settings",
-    "Updated Dashboard so Today's Workout fills the full screen height and displays all scheduled exercises",
-    "Aligned Privacy Policy, Terms of Service, and Settings legal cards with the LiftUp theme"
+    "Removed the Foods tab from Library and renamed the section to Exercises across navigation and pages",
+    "Added a GitHub Actions workflow to build iOS IPA packages alongside Android APK builds",
+    "Fixed pnpm version mismatch in the Android GitHub Actions workflow"
   ]
 }

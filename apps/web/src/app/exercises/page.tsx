@@ -1,18 +1,15 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
-import { exercisesApi, foodsApi } from '@/lib/api-client';
+import { exercisesApi } from '@/lib/api-client';
 import { ExerciseDialog } from '@/components/exercises/exercise-dialog';
-import { CreateFoodModal } from '@/components/foods/create-food-modal';
 import {
   Button,
   Badge,
-  Input,
   ConfirmDialog,
   FloatingActionButton,
-  SegmentedTabs,
   SearchInput,
   SortButton,
   FilterChips,
@@ -21,53 +18,23 @@ import {
   EmptyState,
 } from '@/components/ui';
 import {
-  Dumbbell,
-  Plus,
-  Search,
-  ArrowUpDown,
-  Edit2,
-  Trash2,
   CheckCircle2,
   XCircle,
   Loader2,
   ChevronDown,
-  ChevronRight,
   FileText,
   SlidersHorizontal,
-  Apple,
-  Layers,
-  Flame,
-  Scale,
-  Sparkles,
   User,
 } from 'lucide-react';
 import { ExerciseHistoryInline } from '@/components/exercises/exercise-history-inline';
 import { useDebounce } from '@/hooks/use-debounce';
 import { formatDuration } from '@/lib/constants';
-import type {
-  ExerciseDto,
-  CreateExercisePayload,
-  UpdateExercisePayload,
-  FoodDto,
-  FoodCategoryStatsDto,
-  CreateFoodDto,
-  UpdateFoodDto,
-} from '@liftup/types';
+import type { ExerciseDto, CreateExercisePayload, UpdateExercisePayload } from '@liftup/types';
 
-type LibraryTab = 'EXERCISES' | 'FOODS';
-
-function LibraryPageContent() {
+export default function ExercisesPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
 
-  // Tab State: EXERCISES vs FOODS
-  const initialTab = searchParams.get('tab') === 'foods' ? 'FOODS' : 'EXERCISES';
-  const [activeTab, setActiveTab] = useState<LibraryTab>(initialTab);
-
-  // ---------------------------------------------------------------------------
-  // EXERCISES STATE
-  // ---------------------------------------------------------------------------
   const [exercises, setExercises] = useState<ExerciseDto[]>([]);
   const [exerciseCategories, setExerciseCategories] = useState<
     { category: string; count: number; activeCount: number }[]
@@ -76,38 +43,16 @@ function LibraryPageContent() {
   const [exSearchQuery, setExSearchQuery] = useState('');
   const debouncedExSearchQuery = useDebounce(exSearchQuery, 300);
   const [exSortBy, setExSortBy] = useState<'name' | 'category' | 'orderIndex'>('orderIndex');
-  const [exSortOrder, setExSortOrder] = useState<'asc' | 'desc'>('asc');
   const [expandedExId, setExpandedExId] = useState<string | null>(null);
   const [loadingExercises, setLoadingExercises] = useState(true);
 
-  // Exercise Modals
+  // Modals
   const [exerciseDialogOpen, setExerciseDialogOpen] = useState(false);
   const [editingExercise, setEditingExercise] = useState<ExerciseDto | null>(null);
   const [deleteExerciseTarget, setDeleteExerciseTarget] = useState<ExerciseDto | null>(null);
   const [isDeletingExercise, setIsDeletingExercise] = useState(false);
 
-  // ---------------------------------------------------------------------------
-  // FOODS STATE
-  // ---------------------------------------------------------------------------
-  const [foods, setFoods] = useState<FoodDto[]>([]);
-  const [foodCategories, setFoodCategories] = useState<FoodCategoryStatsDto[]>([]);
-  const [selectedFoodCategory, setSelectedFoodCategory] = useState<string>('ALL');
-  const [foodSearchQuery, setFoodSearchQuery] = useState('');
-  const debouncedFoodSearchQuery = useDebounce(foodSearchQuery, 300);
-  const [foodSortBy, setFoodSortBy] = useState<
-    'orderIndex' | 'name' | 'calories' | 'protein' | 'carbs' | 'fat'
-  >('orderIndex');
-  const [foodSortOrder, setFoodSortOrder] = useState<'asc' | 'desc'>('asc');
-  const [expandedFoodId, setExpandedFoodId] = useState<string | null>(null);
-  const [loadingFoods, setLoadingFoods] = useState(true);
-
-  // Food Modals
-  const [createFoodModalOpen, setCreateFoodModalOpen] = useState(false);
-  const [foodToEdit, setFoodToEdit] = useState<FoodDto | null>(null);
-  const [deleteFoodTarget, setDeleteFoodTarget] = useState<FoodDto | null>(null);
-  const [isDeletingFood, setIsDeletingFood] = useState(false);
-
-  // Notifications
+  // Toast
   const [notification, setNotification] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -124,9 +69,6 @@ function LibraryPageContent() {
     setTimeout(() => setNotification(null), 4000);
   };
 
-  // ---------------------------------------------------------------------------
-  // EXERCISES DATA LOADER (Debounced Server Query)
-  // ---------------------------------------------------------------------------
   const loadExerciseData = useCallback(async () => {
     try {
       setLoadingExercises(true);
@@ -135,7 +77,7 @@ function LibraryPageContent() {
           category: selectedExCategory === 'ALL' ? undefined : selectedExCategory,
           search: debouncedExSearchQuery.trim() || undefined,
           sortBy: exSortBy,
-          sortOrder: exSortOrder,
+          sortOrder: 'asc',
         }),
         exercisesApi.getCategories(),
       ]);
@@ -146,74 +88,52 @@ function LibraryPageContent() {
     } finally {
       setLoadingExercises(false);
     }
-  }, [selectedExCategory, debouncedExSearchQuery, exSortBy, exSortOrder]);
+  }, [selectedExCategory, debouncedExSearchQuery, exSortBy]);
 
-  // ---------------------------------------------------------------------------
-  // FOODS DATA LOADER (Debounced Server Query)
-  // ---------------------------------------------------------------------------
-  const loadFoodData = useCallback(async () => {
-    try {
-      setLoadingFoods(true);
-      const [foodsData, catsData] = await Promise.all([
-        foodsApi.getAll({
-          category: selectedFoodCategory !== 'ALL' ? selectedFoodCategory : undefined,
-          search: debouncedFoodSearchQuery.trim() || undefined,
-          sortBy: foodSortBy,
-          sortOrder: foodSortOrder,
-        }),
-        foodsApi.getCategories(),
-      ]);
-      setFoods(foodsData);
-      setFoodCategories(catsData);
-    } catch (err) {
-      showToast((err as Error).message, 'error');
-    } finally {
-      setLoadingFoods(false);
-    }
-  }, [selectedFoodCategory, debouncedFoodSearchQuery, foodSortBy, foodSortOrder]);
-
-  // Initial fetch for categories to ensure tab badges display accurate counts immediately
   useEffect(() => {
-    if (user) {
-      Promise.all([
-        exercisesApi.getCategories().catch(() => []),
-        foodsApi.getCategories().catch(() => []),
-      ]).then(([exCats, foodCats]) => {
-        if (exCats.length > 0) setExerciseCategories(exCats);
-        if (foodCats.length > 0) setFoodCategories(foodCats);
+    if (!user) return;
+    let cancelled = false;
+    Promise.all([
+      exercisesApi.getAll({
+        category: selectedExCategory === 'ALL' ? undefined : selectedExCategory,
+        search: debouncedExSearchQuery.trim() || undefined,
+        sortBy: exSortBy,
+        sortOrder: 'asc',
+      }),
+      exercisesApi.getCategories(),
+    ])
+      .then(([exData, catData]) => {
+        if (!cancelled) {
+          setExercises(exData);
+          setExerciseCategories(catData);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          showToast(err instanceof Error ? err.message : 'Failed to load exercises', 'error');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingExercises(false);
       });
-    }
-  }, [user]);
 
-  useEffect(() => {
-    if (user) {
-      if (activeTab === 'EXERCISES') {
-        loadExerciseData();
-      } else {
-        loadFoodData();
-      }
-    }
-  }, [user, activeTab, loadExerciseData, loadFoodData]);
+    return () => {
+      cancelled = true;
+    };
+  }, [user, selectedExCategory, debouncedExSearchQuery, exSortBy]);
 
-  // ---------------------------------------------------------------------------
-  // EXERCISE HANDLERS
-  // ---------------------------------------------------------------------------
   const handleCreateOrUpdateExercise = async (
     data: CreateExercisePayload | UpdateExercisePayload,
   ) => {
-    try {
-      if (editingExercise) {
-        await exercisesApi.update(editingExercise.id, data);
-        showToast(`Exercise "${data.name}" updated successfully.`);
-      } else {
-        await exercisesApi.create(data as CreateExercisePayload);
-        showToast(`Exercise "${data.name}" added to library.`);
-      }
-      setEditingExercise(null);
-      await loadExerciseData();
-    } catch (err) {
-      throw err;
+    if (editingExercise) {
+      await exercisesApi.update(editingExercise.id, data as UpdateExercisePayload);
+      showToast(`Exercise "${data.name || editingExercise.name}" updated.`);
+    } else {
+      await exercisesApi.create(data as CreateExercisePayload);
+      showToast(`Exercise "${data.name}" added.`);
     }
+    setEditingExercise(null);
+    await loadExerciseData();
   };
 
   const executeDeleteExercise = async () => {
@@ -239,102 +159,14 @@ function LibraryPageContent() {
     });
   };
 
-  // ---------------------------------------------------------------------------
-  // FOOD HANDLERS
-  // ---------------------------------------------------------------------------
-  const handleSaveFood = async (data: CreateFoodDto | UpdateFoodDto) => {
-    if (foodToEdit) {
-      await foodsApi.update(foodToEdit.id, data as UpdateFoodDto);
-      showToast(`Updated "${data.name || foodToEdit.name}"`);
-    } else {
-      await foodsApi.create(data as CreateFoodDto);
-      showToast(`Added "${data.name}" to food library`);
-    }
-    setFoodToEdit(null);
-    await loadFoodData();
-  };
-
-  const executeDeleteFood = async () => {
-    if (!deleteFoodTarget) return;
-    try {
-      setIsDeletingFood(true);
-      await foodsApi.delete(deleteFoodTarget.id);
-      showToast(`Deleted "${deleteFoodTarget.name}"`);
-      setDeleteFoodTarget(null);
-      setExpandedFoodId(null);
-      await loadFoodData();
-    } catch (err: any) {
-      showToast(err.message || 'Failed to delete food item', 'error');
-    } finally {
-      setIsDeletingFood(false);
-    }
-  };
-
-  const cycleFoodSort = () => {
-    const cycleMap: Record<
-      string,
-      {
-        sortBy: 'orderIndex' | 'name' | 'protein' | 'calories' | 'carbs' | 'fat';
-        sortOrder: 'asc' | 'desc';
-      }
-    > = {
-      orderIndex: { sortBy: 'name', sortOrder: 'asc' },
-      name: { sortBy: 'protein', sortOrder: 'desc' },
-      protein: { sortBy: 'calories', sortOrder: 'desc' },
-      calories: { sortBy: 'carbs', sortOrder: 'desc' },
-      carbs: { sortBy: 'fat', sortOrder: 'desc' },
-      fat: { sortBy: 'orderIndex', sortOrder: 'asc' },
-    };
-
-    const next = cycleMap[foodSortBy] || { sortBy: 'orderIndex', sortOrder: 'asc' };
-    setFoodSortBy(next.sortBy);
-    setFoodSortOrder(next.sortOrder);
-  };
-
-  const getFoodCategoryTheme = (cat: string) => {
-    switch (cat.toUpperCase()) {
-      case 'PROTEIN':
-        return {
-          pill: 'bg-red-950/80 border-red-800 text-red-300',
-          badge: 'bg-red-950 text-red-300 border-red-800/80',
-          dot: 'bg-red-400',
-        };
-      case 'CARBS':
-        return {
-          pill: 'bg-amber-950/80 border-amber-800 text-amber-300',
-          badge: 'bg-amber-950 text-amber-300 border-amber-800/80',
-          dot: 'bg-amber-400',
-        };
-      case 'FATS':
-        return {
-          pill: 'bg-blue-950/80 border-blue-800 text-blue-300',
-          badge: 'bg-blue-950 text-blue-300 border-blue-800/80',
-          dot: 'bg-blue-400',
-        };
-      case 'SUPERFOODS':
-        return {
-          pill: 'bg-emerald-950/80 border-emerald-700 text-emerald-300',
-          badge: 'bg-emerald-950 text-emerald-300 border-emerald-800/80',
-          dot: 'bg-emerald-400',
-        };
-      default:
-        return {
-          pill: 'bg-zinc-900 border-zinc-800 text-zinc-300',
-          badge: 'bg-zinc-900 text-zinc-300 border-zinc-800',
-          dot: 'bg-zinc-400',
-        };
-    }
-  };
-
   const totalExCount = exerciseCategories.reduce((acc, c) => acc + c.count, 0);
-  const totalFoodCount = foodCategories.reduce((acc, c) => acc + c.count, 0);
 
   if (authLoading || !user) {
     return (
       <div className="flex-1 flex items-center justify-center p-8 bg-zinc-950">
         <div className="flex flex-col items-center gap-3">
           <div className="h-6 w-6 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
-          <p className="text-xs text-zinc-500">Loading master library...</p>
+          <p className="text-xs text-zinc-500">Loading exercises...</p>
         </div>
       </div>
     );
@@ -358,8 +190,10 @@ function LibraryPageContent() {
           )}
           <span className="flex-1">{notification.message}</span>
           <button
+            type="button"
             onClick={() => setNotification(null)}
             className="text-zinc-500 hover:text-zinc-300 text-xs"
+            aria-label="Dismiss notification"
           >
             ✕
           </button>
@@ -369,591 +203,227 @@ function LibraryPageContent() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-100">
-            Master Library
-          </h1>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-100">Exercises</h1>
           <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-            Browse and manage movements, muscle groups, and food nutrition database.
+            Browse and manage your exercises and muscle groups.
           </p>
         </div>
       </div>
 
-      {/* 2-Tab Navigation (Exercises vs Foods) */}
-      <SegmentedTabs
-        value={activeTab}
-        onChange={setActiveTab}
-        options={[
-          {
-            value: 'EXERCISES',
-            label: 'Exercises',
-            count: totalExCount || exercises.length,
-            icon: <Dumbbell className="h-3.5 w-3.5 shrink-0" />,
-          },
-          {
-            value: 'FOODS',
-            label: 'Foods',
-            count: totalFoodCount || foods.length,
-            icon: <Apple className="h-3.5 w-3.5 shrink-0" />,
-          },
-        ]}
-      />
+      {/* Search, Sort & Category Filter Toolbar */}
+      <div className="space-y-2.5">
+        <div className="flex items-center gap-2">
+          <SearchInput
+            value={exSearchQuery}
+            onChange={setExSearchQuery}
+            placeholder="Search exercises..."
+            inputMode="search"
+            autoCorrect="off"
+            autoCapitalize="none"
+            enterKeyHint="search"
+          />
 
-      {/* ===================================================================== */}
-      {/* TAB 1: EXERCISE LIBRARY */}
-      {/* ===================================================================== */}
-      {activeTab === 'EXERCISES' && (
-        <div className="space-y-4">
-          {/* Compact Search & Filter Toolbar */}
-          <div className="space-y-2.5">
-            <div className="flex items-center gap-2">
-              <SearchInput
-                value={exSearchQuery}
-                onChange={setExSearchQuery}
-                placeholder="Search exercises..."
-                inputMode="search"
-                autoCorrect="off"
-                autoCapitalize="none"
-                enterKeyHint="search"
-              />
+          <SortButton
+            onClick={cycleExSort}
+            label={exSortBy === 'orderIndex' ? 'Default' : exSortBy === 'name' ? 'A-Z' : 'Category'}
+            title="Click to cycle sort (Default -> Name -> Category)"
+          />
+        </div>
 
-              <SortButton
-                onClick={cycleExSort}
-                label={
-                  exSortBy === 'orderIndex' ? 'Default' : exSortBy === 'name' ? 'A-Z' : 'Category'
-                }
-                title="Click to cycle sort (Default → Name → Category)"
-              />
-            </div>
+        <FilterChips
+          value={selectedExCategory}
+          onChange={setSelectedExCategory}
+          options={[
+            { value: 'ALL', label: 'All', count: totalExCount },
+            ...exerciseCategories.map(cat => ({
+              value: cat.category,
+              label: cat.category,
+              count: cat.count,
+            })),
+          ]}
+        />
+      </div>
 
-            {/* Horizontal Category Scroll Pills */}
-            <FilterChips
-              value={selectedExCategory}
-              onChange={setSelectedExCategory}
-              options={[
-                { value: 'ALL', label: 'All', count: totalExCount },
-                ...exerciseCategories.map(cat => ({
-                  value: cat.category,
-                  label: cat.category,
-                  count: cat.count,
-                })),
-              ]}
-            />
+      {/* Exercise List */}
+      <div className="space-y-2">
+        {loadingExercises ? (
+          <div className="p-10 text-center space-y-3 bg-zinc-900/50 rounded-2xl border border-zinc-800/80">
+            <Loader2 className="h-6 w-6 animate-spin mx-auto text-emerald-500" />
+            <p className="text-xs text-zinc-400">Loading exercises...</p>
           </div>
+        ) : exercises.length === 0 ? (
+          <EmptyState
+            icon={<SlidersHorizontal className="h-7 w-7" />}
+            title="No exercises found"
+            description={
+              exSearchQuery || selectedExCategory !== 'ALL'
+                ? 'Try clearing or modifying your filter criteria.'
+                : 'Get started by creating your first exercise.'
+            }
+            action={
+              exSearchQuery || selectedExCategory !== 'ALL' ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setExSearchQuery('');
+                    setSelectedExCategory('ALL');
+                  }}
+                  className="border-zinc-800 bg-zinc-900 text-zinc-300 text-xs h-8"
+                >
+                  Clear Filters
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          exercises.map(exercise => {
+            const isExpanded = expandedExId === exercise.id;
 
-          {/* Exercise Master List */}
-          <div className="space-y-2">
-            {loadingExercises ? (
-              <div className="p-10 text-center space-y-3 bg-zinc-900/50 rounded-2xl border border-zinc-800/80">
-                <Loader2 className="h-6 w-6 animate-spin mx-auto text-emerald-500" />
-                <p className="text-xs text-zinc-400">Loading exercise library...</p>
-              </div>
-            ) : exercises.length === 0 ? (
-              <EmptyState
-                icon={<SlidersHorizontal className="h-7 w-7" />}
-                title="No exercises found"
-                description={
-                  exSearchQuery || selectedExCategory !== 'ALL'
-                    ? 'Try clearing or modifying your filter criteria.'
-                    : 'Get started by creating your first exercise.'
-                }
-                action={
-                  exSearchQuery || selectedExCategory !== 'ALL' ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setExSearchQuery('');
-                        setSelectedExCategory('ALL');
-                      }}
-                      className="border-zinc-800 bg-zinc-900 text-zinc-300 text-xs h-8"
-                    >
-                      Clear Filters
-                    </Button>
-                  ) : undefined
-                }
-              />
-            ) : (
-              exercises.map(exercise => {
-                const isExpanded = expandedExId === exercise.id;
+            return (
+              <div
+                key={exercise.id}
+                className={`rounded-xl border transition-all duration-200 overflow-hidden ${
+                  isExpanded
+                    ? 'bg-zinc-900 border-zinc-700'
+                    : 'bg-zinc-900 border-zinc-800 hover:border-zinc-700'
+                }`}
+              >
+                {/* Main Card Header Row */}
+                <div
+                  onClick={() =>
+                    setExpandedExId(prev => (prev === exercise.id ? null : exercise.id))
+                  }
+                  className="flex items-center justify-between gap-3 p-3.5 sm:p-4 cursor-pointer select-none"
+                >
+                  <div className="min-w-0 space-y-1 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm font-semibold text-zinc-100 truncate">
+                        {exercise.name}
+                      </h3>
+                      <Badge className="bg-zinc-950 text-emerald-400 border-zinc-800 text-[10px] font-medium uppercase px-2 py-0">
+                        {exercise.category}
+                      </Badge>
+                      {exercise.isCustom && (
+                        <span
+                          title="Custom exercise"
+                          aria-label="Custom exercise"
+                          className="inline-flex items-center text-emerald-400 shrink-0"
+                        >
+                          <User className="h-3.5 w-3.5" />
+                        </span>
+                      )}
+                    </div>
 
-                return (
+                    <div className="flex items-center gap-2 text-xs text-zinc-400 flex-wrap">
+                      <span className="font-mono text-[11px] text-zinc-300">
+                        {exercise.trackingType === 'TIME'
+                          ? `${exercise.defaultSets ?? 3} ${(exercise.defaultSets ?? 3) === 1 ? 'Set' : 'Sets'} × ${formatDuration(exercise.defaultDurationSeconds ?? 60)}`
+                          : `${exercise.defaultSets ?? 3} Sets × ${exercise.defaultRepsMin ?? 8}-${exercise.defaultRepsMax ?? 12} Reps`}
+                      </span>
+                      {exercise.description && (
+                        <>
+                          <span className="text-zinc-600 hidden sm:inline">•</span>
+                          <span className="text-[11px] text-zinc-500 truncate max-w-xs sm:max-w-md hidden sm:inline">
+                            {exercise.description}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Actions */}
                   <div
-                    key={exercise.id}
-                    className={`rounded-xl border transition-all duration-200 overflow-hidden ${
-                      isExpanded
-                        ? 'bg-zinc-900 border-zinc-700'
-                        : 'bg-zinc-900 border-zinc-800 hover:border-zinc-750'
-                    }`}
+                    className="flex items-center gap-1 shrink-0"
+                    onClick={e => e.stopPropagation()}
                   >
-                    {/* Main Card Header Row */}
+                    {(exercise.isCustom || user?.role === 'ADMIN') && (
+                      <>
+                        <EditButton
+                          onClick={() => {
+                            setEditingExercise(exercise);
+                            setExerciseDialogOpen(true);
+                          }}
+                          title="Edit Exercise"
+                        />
+
+                        <DeleteButton
+                          onClick={() => setDeleteExerciseTarget(exercise)}
+                          title="Delete Exercise"
+                        />
+                      </>
+                    )}
+
                     <div
                       onClick={() =>
                         setExpandedExId(prev => (prev === exercise.id ? null : exercise.id))
                       }
-                      className="flex items-center justify-between gap-3 p-3.5 sm:p-4 cursor-pointer select-none"
+                      className="p-1 text-zinc-500 hover:text-zinc-300 transition-transform duration-200 cursor-pointer"
                     >
-                      <div className="min-w-0 space-y-1 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-sm font-semibold text-zinc-100 truncate">
-                            {exercise.name}
-                          </h3>
-                          <Badge className="bg-zinc-950 text-emerald-400 border-zinc-800 text-[10px] font-medium uppercase px-2 py-0">
-                            {exercise.category}
-                          </Badge>
-                          {exercise.isCustom && (
-                            <span
-                              title="Custom exercise"
-                              aria-label="Custom exercise"
-                              className="inline-flex items-center text-emerald-400 shrink-0"
-                            >
-                              <User className="h-3.5 w-3.5" />
-                            </span>
-                          )}
-                        </div>
+                      <ChevronDown
+                        className={`h-4 w-4 transition-transform duration-200 ${
+                          isExpanded ? 'rotate-180 text-emerald-400' : ''
+                        }`}
+                      />
+                    </div>
+                  </div>
+                </div>
 
-                        <div className="flex items-center gap-2 text-xs text-zinc-400 flex-wrap">
-                          <span className="font-mono text-[11px] text-zinc-300">
-                            {exercise.trackingType === 'TIME'
-                              ? `${exercise.defaultSets ?? 3} ${(exercise.defaultSets ?? 3) === 1 ? 'Set' : 'Sets'} × ${formatDuration(exercise.defaultDurationSeconds ?? 60)}`
-                              : `${exercise.defaultSets ?? 3} Sets × ${exercise.defaultRepsMin ?? 8}-${exercise.defaultRepsMax ?? 12} Reps`}
-                          </span>
-                          {exercise.description && (
-                            <>
-                              <span className="text-zinc-600 hidden sm:inline">•</span>
-                              <span className="text-[11px] text-zinc-500 truncate max-w-xs sm:max-w-md hidden sm:inline">
-                                {exercise.description}
-                              </span>
-                            </>
-                          )}
+                {/* Expanded Drawer */}
+                {isExpanded && (
+                  <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-3 border-t border-zinc-800/80 bg-zinc-950/60 space-y-3 animate-in fade-in-50 duration-150">
+                    {exercise.instructions ? (
+                      <div className="space-y-1 p-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs">
+                        <div className="flex items-center gap-1.5 text-emerald-400 text-[11px] font-semibold">
+                          <FileText className="h-3.5 w-3.5 shrink-0" />
+                          <span>Form Cues &amp; Execution Notes</span>
                         </div>
+                        <p className="text-zinc-300 text-[11px] leading-relaxed pl-5">
+                          {exercise.instructions}
+                        </p>
                       </div>
+                    ) : null}
 
-                      {/* Actions */}
-                      <div
-                        className="flex items-center gap-1 shrink-0"
-                        onClick={e => e.stopPropagation()}
-                      >
-                        {(exercise.isCustom || user?.role === 'ADMIN') && (
-                          <>
-                            <EditButton
-                              onClick={() => {
-                                setEditingExercise(exercise);
-                                setExerciseDialogOpen(true);
-                              }}
-                              title="Edit Exercise"
-                            />
+                    {exercise.description && (
+                      <div className="text-xs text-zinc-400 px-1">
+                        <span className="text-zinc-500 font-medium">Equipment / Overview: </span>
+                        <span>{exercise.description}</span>
+                      </div>
+                    )}
 
-                            <DeleteButton
-                              onClick={() => setDeleteExerciseTarget(exercise)}
-                              title="Delete Exercise"
-                            />
-                          </>
-                        )}
-
-                        <div
-                          onClick={() =>
-                            setExpandedExId(prev => (prev === exercise.id ? null : exercise.id))
-                          }
-                          className="p-1 text-zinc-500 hover:text-zinc-300 transition-transform duration-200 cursor-pointer"
-                        >
-                          <ChevronDown
-                            className={`h-4 w-4 transition-transform duration-200 ${
-                              isExpanded ? 'rotate-180 text-emerald-400' : ''
-                            }`}
-                          />
-                        </div>
+                    <div className="grid grid-cols-3 gap-2 pt-1">
+                      <div className="p-2 rounded-lg bg-zinc-900 border border-zinc-800/80">
+                        <span className="text-[10px] text-zinc-500 block">Default Sets</span>
+                        <span className="text-xs font-semibold text-zinc-200 font-mono">
+                          {exercise.defaultSets ?? 3} Working Sets
+                        </span>
+                      </div>
+                      <div className="p-2 rounded-lg bg-zinc-900 border border-zinc-800/80">
+                        <span className="text-[10px] text-zinc-500 block">
+                          {exercise.trackingType === 'TIME' ? 'Default Time' : 'Target Rep Range'}
+                        </span>
+                        <span className="text-xs font-semibold text-zinc-200 font-mono">
+                          {exercise.trackingType === 'TIME'
+                            ? formatDuration(exercise.defaultDurationSeconds ?? 60)
+                            : `${exercise.defaultRepsMin ?? 8} – ${exercise.defaultRepsMax ?? 12} Reps`}
+                        </span>
+                      </div>
+                      <div className="p-2 rounded-lg bg-zinc-900 border border-zinc-800/80">
+                        <span className="text-[10px] text-zinc-500 block">Primary Target</span>
+                        <span className="text-xs font-semibold text-emerald-400 uppercase">
+                          {exercise.category}
+                        </span>
                       </div>
                     </div>
 
-                    {/* Drawer */}
-                    {isExpanded && (
-                      <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-3 border-t border-zinc-800/80 bg-zinc-950/60 space-y-3 animate-in fade-in-50 duration-150">
-                        {exercise.instructions ? (
-                          <div className="space-y-1 p-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs">
-                            <div className="flex items-center gap-1.5 text-emerald-400 text-[11px] font-semibold">
-                              <FileText className="h-3.5 w-3.5 shrink-0" />
-                              <span>Form Cues & Execution Notes</span>
-                            </div>
-                            <p className="text-zinc-300 text-[11px] leading-relaxed pl-5">
-                              {exercise.instructions}
-                            </p>
-                          </div>
-                        ) : null}
-
-                        {exercise.description && (
-                          <div className="text-xs text-zinc-400 px-1">
-                            <span className="text-zinc-500 font-medium">
-                              Equipment / Overview:{' '}
-                            </span>
-                            <span>{exercise.description}</span>
-                          </div>
-                        )}
-
-                        <div className="grid grid-cols-3 gap-2 pt-1">
-                          <div className="p-2 rounded-lg bg-zinc-900 border border-zinc-800/80">
-                            <span className="text-[10px] text-zinc-500 block">Default Sets</span>
-                            <span className="text-xs font-semibold text-zinc-200 font-mono">
-                              {exercise.defaultSets ?? 3} Working Sets
-                            </span>
-                          </div>
-                          <div className="p-2 rounded-lg bg-zinc-900 border border-zinc-800/80">
-                            <span className="text-[10px] text-zinc-500 block">
-                              Target Rep Range
-                            </span>
-                            <span className="text-xs font-semibold text-zinc-200 font-mono">
-                              {exercise.defaultRepsMin ?? 8} – {exercise.defaultRepsMax ?? 12} Reps
-                            </span>
-                          </div>
-                          <div className="p-2 rounded-lg bg-zinc-900 border border-zinc-800/80">
-                            <span className="text-[10px] text-zinc-500 block">Primary Target</span>
-                            <span className="text-xs font-semibold text-emerald-400 uppercase">
-                              {exercise.category}
-                            </span>
-                          </div>
-                        </div>
-
-                        <ExerciseHistoryInline exerciseId={exercise.id} />
-                      </div>
-                    )}
+                    <ExerciseHistoryInline exerciseId={exercise.id} />
                   </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ===================================================================== */}
-      {/* TAB 2: FOOD LIBRARY */}
-      {/* ===================================================================== */}
-      {activeTab === 'FOODS' && (
-        <div className="space-y-4">
-          {/* Search & Sort Toolbar - Single Row */}
-          <div className="flex items-center gap-2">
-            <SearchInput
-              value={foodSearchQuery}
-              onChange={setFoodSearchQuery}
-              placeholder="Search foods, macros, benefits, notes..."
-              inputMode="search"
-              autoCorrect="off"
-              autoCapitalize="none"
-              enterKeyHint="search"
-            />
-
-            <SortButton
-              onClick={cycleFoodSort}
-              className={
-                foodSortBy !== 'orderIndex'
-                  ? 'bg-emerald-950 border-emerald-700 text-emerald-300'
-                  : undefined
-              }
-              label={
-                foodSortBy === 'orderIndex'
-                  ? 'Default'
-                  : foodSortBy === 'name'
-                    ? 'A-Z'
-                    : foodSortBy === 'protein'
-                      ? 'Protein'
-                      : foodSortBy === 'calories'
-                        ? 'Calories'
-                        : foodSortBy === 'carbs'
-                          ? 'Carbs'
-                          : 'Fats'
-              }
-              title="Click to cycle sort"
-            />
-          </div>
-
-          {/* Category Pills Bar */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
-            <button
-              type="button"
-              onClick={() => setSelectedFoodCategory('ALL')}
-              className={`h-8 px-3 rounded-xl border font-medium flex items-center gap-1.5 shrink-0 transition-all select-none ${
-                selectedFoodCategory === 'ALL'
-                  ? 'bg-emerald-950 border-emerald-700 text-emerald-300 shadow-sm'
-                  : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'
-              }`}
-            >
-              <span>All Foods</span>
-              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-black/40">
-                {totalFoodCount}
-              </span>
-            </button>
-
-            {['PROTEIN', 'CARBS', 'FATS', 'SUPERFOODS'].map(cat => {
-              const stats = foodCategories.find(c => c.category.toUpperCase() === cat);
-              const isSelected = selectedFoodCategory === cat;
-              const theme = getFoodCategoryTheme(cat);
-
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedFoodCategory(cat)}
-                  className={`h-8 px-3 rounded-xl border font-medium flex items-center gap-1.5 shrink-0 transition-all select-none ${
-                    isSelected
-                      ? `${theme.pill} shadow-sm font-semibold`
-                      : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'
-                  }`}
-                >
-                  <span className={`h-1.5 w-1.5 rounded-full ${theme.dot}`} />
-                  <span>{cat}</span>
-                  {stats && (
-                    <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-black/40">
-                      {stats.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Foods Grid / Cards */}
-          <div className="space-y-2">
-            {loadingFoods ? (
-              <div className="p-10 text-center space-y-3 bg-zinc-900/50 rounded-2xl border border-zinc-800/80">
-                <Loader2 className="h-6 w-6 animate-spin mx-auto text-emerald-500" />
-                <p className="text-xs text-zinc-400">Loading food database...</p>
+                )}
               </div>
-            ) : foods.length === 0 ? (
-              <EmptyState
-                icon={<Apple className="h-7 w-7" />}
-                title="No food items found"
-                description={
-                  foodSearchQuery || selectedFoodCategory !== 'ALL'
-                    ? 'Try adjusting your search query or category filter.'
-                    : 'Get started by adding custom foods.'
-                }
-              />
-            ) : (
-              foods.map(food => {
-                const theme = getFoodCategoryTheme(food.category);
-                const isExpanded = expandedFoodId === food.id;
-
-                const protein = Number(food.protein) || 0;
-                const carbs = Number(food.carbs) || 0;
-                const fat = Number(food.fat) || 0;
-                const totalMacros = protein + carbs + fat;
-
-                const proteinPct = totalMacros > 0 ? Math.round((protein / totalMacros) * 100) : 0;
-                const carbsPct = totalMacros > 0 ? Math.round((carbs / totalMacros) * 100) : 0;
-                const fatPct = totalMacros > 0 ? Math.max(0, 100 - proteinPct - carbsPct) : 0;
-
-                return (
-                  <div
-                    key={food.id}
-                    className={`rounded-xl border transition-all duration-200 overflow-hidden ${
-                      isExpanded
-                        ? 'bg-zinc-900 border-zinc-700'
-                        : 'bg-zinc-900 border-zinc-800 hover:border-zinc-750'
-                    }`}
-                  >
-                    {/* Main Food Card Header Row */}
-                    <div
-                      onClick={() => setExpandedFoodId(prev => (prev === food.id ? null : food.id))}
-                      className="flex items-center justify-between gap-3 p-3.5 sm:p-4 cursor-pointer select-none"
-                    >
-                      <div className="min-w-0 space-y-1 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-sm font-semibold text-zinc-100 truncate">
-                            {food.name}
-                          </h3>
-                          <Badge
-                            className={`${theme.badge} text-[10px] font-medium uppercase px-2 py-0`}
-                          >
-                            {food.category}
-                          </Badge>
-                        </div>
-
-                        {/* Reduced Size & Comfortable Nutrition Strip */}
-                        <div className="flex items-center gap-1 sm:gap-1.5 text-[9px] sm:text-[9.5px] font-mono text-zinc-400 flex-wrap">
-                          <span className="text-zinc-300 font-medium">
-                            {food.servingSize || 100}
-                            {food.servingUnit || 'g'}
-                          </span>
-                          <span className="text-zinc-700">•</span>
-                          <span className="text-orange-400/90">{food.calories || 0} kcal</span>
-                          <span className="text-zinc-700">•</span>
-                          <span className="text-rose-400/90">{protein}g P</span>
-                          <span className="text-zinc-700">•</span>
-                          <span className="text-amber-400/90">{carbs}g C</span>
-                          <span className="text-zinc-700">•</span>
-                          <span className="text-yellow-400/90">{fat}g F</span>
-                        </div>
-                      </div>
-
-                      {/* Actions */}
-                      <div
-                        className="flex items-center gap-1 shrink-0"
-                        onClick={e => e.stopPropagation()}
-                      >
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setFoodToEdit(food);
-                            setCreateFoodModalOpen(true);
-                          }}
-                          className="h-8 px-2 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded-lg text-xs"
-                          title="Edit Food"
-                        >
-                          <Edit2 className="h-3.5 w-3.5" />
-                        </Button>
-
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setDeleteFoodTarget(food)}
-                          className="h-8 px-2 text-zinc-500 hover:text-red-400 hover:bg-red-950/30 rounded-lg text-xs"
-                          title="Delete Food"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-
-                        <div
-                          onClick={() =>
-                            setExpandedFoodId(prev => (prev === food.id ? null : food.id))
-                          }
-                          className="p-1 text-zinc-500 hover:text-zinc-300 transition-transform duration-200 cursor-pointer"
-                        >
-                          <ChevronDown
-                            className={`h-4 w-4 transition-transform duration-200 ${
-                              isExpanded ? 'rotate-180 text-emerald-400' : ''
-                            }`}
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Inline Expandable Drawer (Like Exercise Details) */}
-                    {isExpanded && (
-                      <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-3 border-t border-zinc-800/80 bg-zinc-950/60 space-y-3 animate-in fade-in-50 duration-150">
-                        {/* Macronutrient Highlights (4-Grid) */}
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                          <div className="p-2.5 rounded-lg bg-zinc-900 border border-zinc-800/80 flex items-center gap-2">
-                            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-orange-950/60 border border-orange-800/50 text-orange-400 shrink-0">
-                              <Flame className="h-3.5 w-3.5" />
-                            </div>
-                            <div className="min-w-0">
-                              <span className="text-[10px] text-zinc-500 font-mono uppercase block">
-                                Calories
-                              </span>
-                              <span className="text-xs font-bold font-mono text-zinc-100">
-                                {food.calories || 0} kcal
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="p-2.5 rounded-lg bg-zinc-900 border border-zinc-800/80 flex items-center gap-2">
-                            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-rose-950/60 border border-rose-800/50 text-rose-400 shrink-0">
-                              <span className="text-xs font-bold font-mono">P</span>
-                            </div>
-                            <div className="min-w-0">
-                              <span className="text-[10px] text-zinc-500 font-mono uppercase block">
-                                Protein
-                              </span>
-                              <span className="text-xs font-bold font-mono text-rose-300">
-                                {protein} g
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="p-2.5 rounded-lg bg-zinc-900 border border-zinc-800/80 flex items-center gap-2">
-                            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-amber-950/60 border border-amber-800/50 text-amber-400 shrink-0">
-                              <span className="text-xs font-bold font-mono">C</span>
-                            </div>
-                            <div className="min-w-0">
-                              <span className="text-[10px] text-zinc-500 font-mono uppercase block">
-                                Carbs
-                              </span>
-                              <span className="text-xs font-bold font-mono text-amber-300">
-                                {carbs} g
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="p-2.5 rounded-lg bg-zinc-900 border border-zinc-800/80 flex items-center gap-2">
-                            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-yellow-950/60 border border-yellow-800/50 text-yellow-400 shrink-0">
-                              <span className="text-xs font-bold font-mono">F</span>
-                            </div>
-                            <div className="min-w-0">
-                              <span className="text-[10px] text-zinc-500 font-mono uppercase block">
-                                Fats
-                              </span>
-                              <span className="text-xs font-bold font-mono text-yellow-300">
-                                {fat} g
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Macro Ratio Strip */}
-                        {totalMacros > 0 && (
-                          <div className="p-2.5 rounded-lg bg-zinc-900 border border-zinc-800/80 space-y-1.5">
-                            <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400">
-                              <span>Macro Ratio</span>
-                              <div className="flex items-center gap-2">
-                                <span className="text-rose-400">{proteinPct}% P</span>
-                                <span className="text-amber-400">{carbsPct}% C</span>
-                                <span className="text-yellow-400">{fatPct}% F</span>
-                              </div>
-                            </div>
-                            <div className="w-full h-1.5 rounded-full overflow-hidden bg-zinc-950 flex">
-                              <div
-                                style={{ width: `${proteinPct}%` }}
-                                className="bg-rose-500 h-full"
-                              />
-                              <div
-                                style={{ width: `${carbsPct}%` }}
-                                className="bg-amber-500 h-full"
-                              />
-                              <div
-                                style={{ width: `${fatPct}%` }}
-                                className="bg-yellow-500 h-full"
-                              />
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Benefits / Micronutrient Highlights */}
-                        {food.benefits ? (
-                          <div className="space-y-1 p-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs">
-                            <div className="flex items-center gap-1.5 text-emerald-400 text-[11px] font-semibold">
-                              <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                              <span>Key Benefits &amp; Micronutrients</span>
-                            </div>
-                            <p className="text-zinc-300 text-[11px] leading-relaxed pl-5">
-                              {food.benefits}
-                            </p>
-                          </div>
-                        ) : null}
-
-                        {/* Usage & Notes */}
-                        {food.notes && (
-                          <div className="space-y-1 p-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs">
-                            <div className="flex items-center gap-1.5 text-zinc-400 text-[11px] font-semibold">
-                              <FileText className="h-3.5 w-3.5 shrink-0" />
-                              <span>Preparation &amp; Usage Notes</span>
-                            </div>
-                            <p className="text-zinc-400 text-[11px] leading-relaxed pl-5">
-                              {food.notes}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* --------------------------------------------------------------------- */}
-      {/* DIALOGS & MODALS */}
-      {/* --------------------------------------------------------------------- */}
+            );
+          })
+        )}
+      </div>
 
       {/* Exercise Create / Edit Dialog */}
       <ExerciseDialog
@@ -965,17 +435,6 @@ function LibraryPageContent() {
         onSave={handleCreateOrUpdateExercise}
         exerciseToEdit={editingExercise}
         existingCategories={exerciseCategories.map(c => c.category)}
-      />
-
-      {/* Food Create / Edit Modal */}
-      <CreateFoodModal
-        isOpen={createFoodModalOpen}
-        onClose={() => {
-          setCreateFoodModalOpen(false);
-          setFoodToEdit(null);
-        }}
-        onSave={handleSaveFood}
-        foodToEdit={foodToEdit}
       />
 
       {/* Delete Exercise Confirmation Dialog */}
@@ -1009,61 +468,14 @@ function LibraryPageContent() {
         }}
       />
 
-      {/* Delete Food Confirmation Dialog */}
-      <ConfirmDialog
-        isOpen={!!deleteFoodTarget}
-        title="Delete Food Item"
-        description={
-          deleteFoodTarget ? (
-            <p>
-              Are you sure you want to delete{' '}
-              <strong className="text-zinc-100 font-semibold">
-                &quot;{deleteFoodTarget.name}&quot;
-              </strong>{' '}
-              from the master food library?
-            </p>
-          ) : null
-        }
-        confirmLabel="Delete Food"
-        cancelLabel="Cancel"
-        variant="danger"
-        isLoading={isDeletingFood}
-        onConfirm={executeDeleteFood}
-        onClose={() => {
-          if (!isDeletingFood) setDeleteFoodTarget(null);
-        }}
-      />
-
-      {/* Floating Action Button (FAB) at Bottom Right */}
+      {/* Floating Action Button (FAB) */}
       <FloatingActionButton
         onClick={() => {
-          if (activeTab === 'EXERCISES') {
-            setEditingExercise(null);
-            setExerciseDialogOpen(true);
-          } else {
-            setFoodToEdit(null);
-            setCreateFoodModalOpen(true);
-          }
+          setEditingExercise(null);
+          setExerciseDialogOpen(true);
         }}
-        label={activeTab === 'EXERCISES' ? 'Add Exercise' : 'Add Food'}
+        label="Add Exercise"
       />
     </main>
-  );
-}
-
-export default function LibraryPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="flex-1 min-h-[calc(100dvh-4rem)] flex items-center justify-center p-8 bg-zinc-950">
-          <div className="flex flex-col items-center gap-3">
-            <Loader2 className="h-6 w-6 rounded-full text-emerald-500 animate-spin" />
-            <p className="text-xs text-zinc-500 font-mono">Loading library...</p>
-          </div>
-        </div>
-      }
-    >
-      <LibraryPageContent />
-    </Suspense>
   );
 }
